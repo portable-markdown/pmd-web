@@ -4,6 +4,7 @@
   "type": "module",
   "scripts": {
     "build": "./build.sh",
-    "serve": "bun serve.js"
+    "serve": "bun serve.js",
+    "browsers": "bun browsers/run.js"
   }
 }
