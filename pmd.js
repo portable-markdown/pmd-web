@@ -52,9 +52,14 @@ export class PmdFile {
 
   constructor(exports, bytes) {
     this.#exports = exports;
-    const at = exports.pmd_input(bytes.length);
-    new Uint8Array(exports.memory.buffer, at, bytes.length).set(bytes);
+    this.#give(bytes);
     this.info = JSON.parse(decoder.decode(this.#answer('pmd_open')));
+  }
+
+  /** Writes what the next call reads into the memory of the module. */
+  #give(bytes) {
+    const at = this.#exports.pmd_input(bytes.length);
+    new Uint8Array(this.#exports.memory.buffer, at, bytes.length).set(bytes);
   }
 
   /** Calls a function of the module and gives a copy of its answer. */
@@ -74,8 +79,11 @@ export class PmdFile {
   }
 
   /**
-   * The words and links of a page. A word is `[face, x, baseline, size,
-   * text]` and a link is `[target, x, y, width, height]`, in points.
+   * The words, links and form fields of a page. A word is `[face, x,
+   * baseline, size, text]`, a link is `[target, x, y, width, height]` and a
+   * field is `[name, kind, option, value, x, y, width, height, face, size]`,
+   * in points. The kind is `field`, `check` or `choice`, the option is the
+   * value a choice stands for, and the value is what the form section holds.
    */
   text(index) {
     return JSON.parse(decoder.decode(this.#answer('pmd_text', index)));
@@ -99,6 +107,23 @@ export class PmdFile {
   /** The file with the layout of its pages in its layout section. */
   recorded() {
     return decoder.decode(this.#answer('pmd_recorded'));
+  }
+
+  /**
+   * The text of the file with a form field filled in, and nothing else
+   * changed. An empty value empties the field. This file stays as it is.
+   */
+  fill(name, value) {
+    this.#give(encoder.encode(`${name}\n${value}`));
+    return decoder.decode(this.#answer('pmd_fill'));
+  }
+
+  /**
+   * The text of the file with every cell that a formula is about holding
+   * what the formula gives. This file stays as it is.
+   */
+  recalculate() {
+    return decoder.decode(this.#answer('pmd_recalculate'));
   }
 
   /** The layout section that the pages give. */

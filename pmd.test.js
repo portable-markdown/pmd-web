@@ -31,3 +31,30 @@ test('a file that is not valid says why', async () => {
   expect(file.info.problems[0].code).toBe('missing-end');
   expect(() => file.pdf()).toThrow();
 });
+
+test('a form field is filled in, and nothing but the form section changes', async () => {
+  const source = await Bun.file(`${here}/pmd-rs/spec/samples/form.pmd`).text();
+  const file = await open(source, module);
+  const fields = file.text(0).fields;
+  expect(fields[0].slice(0, 4)).toEqual(['full-name', 'field', null, 'Ada Lovelace']);
+  expect(fields.map((field) => field[1])).toContain('check');
+
+  const filled = file.fill('organisation', 'Analytical Engines');
+  const form = source.indexOf('%PMD:form');
+  expect(filled.slice(0, form)).toBe(source.slice(0, form));
+  expect(filled.slice(form)).toContain('\norganisation: Analytical Engines\n%PMD:end\n');
+  expect((await open(filled, module)).info.valid).toBe(true);
+  // The open file is as it was.
+  expect(file.fill('organisation', '')).toBe(source);
+});
+
+test('a table is worked out again after one of its numbers is changed', async () => {
+  const source = await Bun.file(`${here}/pmd-rs/spec/samples/invoice.pmd`).text();
+  const changed = source.replace('|   20 |      61.90 |', '|   21 |      61.90 |');
+  const file = await open(changed, module);
+  expect(file.info.problems.map((problem) => problem.code)).toEqual(['wrong-value']);
+  const settled = file.recalculate();
+  expect(settled).toContain('| Total due            |    < |          < |  8203.16 |');
+  expect((await open(settled, module)).info.valid).toBe(true);
+  expect((await open(source, module)).recalculate()).toBe(source);
+});

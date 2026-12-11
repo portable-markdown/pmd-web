@@ -5,7 +5,7 @@ A viewer for [Portable Markdown](https://github.com/portable-markdown/spec) file
 | File | What it is |
 |:--|:--|
 | `pmd.wasm` | The `pmd-web` crate of the implementation, compiled. `bun run build` builds it. It is not in the repository. |
-| `pmd.js` | Opens a file with the module and gives its pages as SVG, its text, its fonts and its PDF. |
+| `pmd.js` | Opens a file with the module and gives its pages as SVG, its text, its fonts and its PDF. It also fills in a form field and works the tables out again. |
 | `pmd-view.js` | The `<pmd-view>` element, which shows a file on a page: `<pmd-view src="report.pmd"></pmd-view>`. With `editable`, a reader can change the text and the pages follow. |
 | `index.html` | A bare page that shows the samples of the specification in the viewer. |
 
