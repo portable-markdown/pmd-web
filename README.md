@@ -1,11 +1,12 @@
 # Portable Markdown on the web
 
-JavaScript that opens [Portable Markdown](https://github.com/portable-markdown/spec) files in a browser, on the reference implementation compiled to WebAssembly. It has no dependencies and no build step other than compiling the module. Its scripts and its tests run with [Bun](https://bun.sh).
+A viewer for [Portable Markdown](https://github.com/portable-markdown/spec) files that runs in a browser, on the reference implementation compiled to WebAssembly. It has no dependencies and no build step other than compiling the module. Its scripts and its tests run with [Bun](https://bun.sh).
 
 | File | What it is |
 |:--|:--|
 | `pmd.wasm` | The `pmd-web` crate of the implementation, compiled. `bun run build` builds it. It is not in the repository. |
 | `pmd.js` | Opens a file with the module and gives its pages as SVG, its text, its fonts and its PDF. |
+| `pmd-view.js` | The `<pmd-view>` element, which shows a file on a page: `<pmd-view src="report.pmd"></pmd-view>`. |
 
 ## The implementation
 
