@@ -1,0 +1,8 @@
+{
+  "name": "pmd-web",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "build": "./build.sh"
+  }
+}
