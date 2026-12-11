@@ -8,8 +8,13 @@
 //   panes     what is shown: "pages" (the default), "source", or "source pages".
 //   editable  the text of the file can be changed, and the pages follow it.
 //
-// `source` is the text of the file, with what was changed in it. `pmd-open`
-// tells of a file that was opened and `pmd-edit` of a change to its text.
+// The fields of a form can be filled in on its pages. What is typed goes
+// into the form section of the file, and nowhere else.
+//
+// `source` is the text of the file, with what was changed in it: set it to
+// change the text from outside. `reveal(section)` brings a section of the
+// text into view. `pmd-open` tells of a file that was opened and `pmd-edit`
+// of a change to its text.
 //
 // Each page is an SVG picture that the reference implementation draws, in an
 // <img>, so nothing in a file runs as part of the page that shows it. Over
@@ -72,11 +77,34 @@ button:disabled { opacity: 0.45; cursor: default; }
   .panes.both { grid-template-columns: minmax(0, 1fr); grid-template-rows: minmax(0, 2fr) minmax(0, 3fr); }
 }
 .source {
-  margin: 0;
-  padding: 1rem;
-  overflow: auto;
+  display: flex;
+  flex-direction: column;
+  min-height: 0;
   background: var(--ink);
   border-top: 1px solid rgb(255 255 255 / 0.18);
+}
+.sections {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.2rem 1rem;
+  padding: 0.45rem 1rem;
+  border-bottom: 1px solid rgb(255 255 255 / 0.18);
+  font-size: 13px;
+}
+.sections button {
+  padding: 0;
+  border: 0;
+  border-radius: 0;
+  color: var(--pale);
+  text-decoration: underline;
+  text-underline-offset: 0.2em;
+}
+.sections button:hover { color: #fff; }
+.text {
+  flex: 1;
+  min-height: 0;
+  padding: 1rem;
+  overflow: auto;
   color: #dce7f5;
   font: 13px/1.55 ui-monospace, "SF Mono", Menlo, Consolas, monospace;
   tab-size: 4;
@@ -115,7 +143,22 @@ button:disabled { opacity: 0.45; cursor: default; }
 .chunk textarea::selection { background: rgb(255 229 107 / 0.35); color: transparent; }
 .source .head { color: var(--mark); }
 .source .cut { color: var(--pale); font-style: italic; }
-.fault { margin: 0; padding: 0.4rem 0.75rem; background: #b3261e; color: #fff; }
+.fault {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.4rem 1rem;
+  padding: 0.5rem 0.75rem;
+  background: #b3261e;
+  color: #fff;
+}
+.fault.sums { background: var(--mark); color: var(--ink); }
+.fault.sums button { background: var(--ink); border-color: var(--ink); color: #fff; }
+.fault div { flex: 1 1 24rem; }
+.fault p, .fault ul { margin: 0; }
+.fault ul { padding-left: 1.1rem; }
+.fault button, .note button { background: #fff; border-color: #fff; color: var(--ink); font-weight: 600; }
+.note button { border-color: var(--ink); margin-top: 0.75rem; }
 .pages.stale .sheet { opacity: 0.5; }
 .pages {
   position: relative;
@@ -139,6 +182,33 @@ button:disabled { opacity: 0.45; cursor: default; }
 .line { position: absolute; white-space: pre; line-height: 1; color: transparent; }
 .line span { display: inline-block; }
 .line ::selection, .line::selection { background: rgb(27 79 143 / 0.3); color: transparent; }
+.fields {
+  position: absolute;
+  left: 0;
+  top: 0;
+  transform-origin: 0 0;
+  transform: scale(var(--k, 1));
+  pointer-events: none;
+}
+/* A field paints nothing of its own: the page shows what it holds. Only
+   the one that is being typed into shows its text itself. */
+.fields input {
+  position: absolute;
+  box-sizing: border-box;
+  margin: 0;
+  padding: 0;
+  border: 0;
+  border-radius: 0;
+  appearance: none;
+  background: none;
+  color: transparent;
+  caret-color: var(--ink);
+  pointer-events: auto;
+}
+.fields input:hover { background: rgb(27 79 143 / 0.1); }
+.fields input[type="text"]:focus { background: #fff; color: var(--ink); }
+.fields input:focus-visible { outline: 1.5px solid var(--field); outline-offset: 1px; }
+.fields input:not([type="text"]) { cursor: pointer; }
 .layer a { position: absolute; border-radius: 2px; }
 .layer a:hover { background: rgb(255 229 107 / 0.35); }
 .note {
@@ -162,11 +232,15 @@ const html = `
   <select class="outline" aria-label="Go to a heading" hidden></select>
   <button class="toggle" type="button" data-pane="source">Source</button>
   <button class="toggle" type="button" data-pane="pages">Pages</button>
+  <button class="save" type="button" hidden>Download .pmd</button>
   <button class="pdf" type="button" disabled>Download PDF</button>
 </div>
-<p class="fault" role="status" hidden></p>
+<div class="fault" role="status" hidden></div>
 <div class="panes">
-  <div class="source" role="group" aria-label="The text of the file"></div>
+  <div class="source" role="group" aria-label="The text of the file">
+    <nav class="sections" aria-label="Sections of the file"></nav>
+    <div class="text"></div>
+  </div>
   <div class="pages" tabindex="0" aria-label="The pages of the file"></div>
 </div>
 </div>
@@ -242,6 +316,13 @@ class PmdView extends HTMLElement {
   /** The text of the file, and the parts of it that the source pane shows. */
   #text = '';
   #chunks = [];
+  /** The text as it was opened. */
+  #opened = '';
+  /** A value typed into a form field that is not in the text yet. */
+  #typed = null;
+  #typing;
+  /** The changes to the text that a tool makes, one after another. */
+  #changes = Promise.resolve();
   /** Runs when the text has not been changed for a moment. */
   #timer;
   /** The fonts of the open file, their bytes, and how high and deep each is. */
@@ -266,6 +347,7 @@ class PmdView extends HTMLElement {
       button.addEventListener('click', () => this.#toggle(button.dataset.pane));
     }
     this.#part('.pdf').addEventListener('click', () => this.#download());
+    this.#part('.save').addEventListener('click', () => this.#save());
     this.#part('.outline').addEventListener('change', (event) => {
       const [, , page, y] = this.#file.info.outline[Number(event.target.value)];
       this.#go(page, y);
@@ -312,6 +394,27 @@ class PmdView extends HTMLElement {
   /** The text of the file, with what was changed in it. */
   get source() {
     return this.#text;
+  }
+
+  /** Changes the text of the open file, as typing in the source pane does. */
+  set source(text) {
+    this.#rewrite(String(text));
+  }
+
+  /**
+   * Brings a section of the text into view in the source pane: `meta`,
+   * `body`, `style`, `form`, `comments` or `layout`. With `end`, it is the
+   * end of the section that is brought into view.
+   */
+  reveal(section, { end = false } = {}) {
+    const pane = this.#part('.text');
+    if (this.#part('.source').hidden) this.#toggle('source');
+    const heads = [...pane.querySelectorAll('.head')];
+    const at = heads.findIndex((head) => head.textContent === `%PMD:${section}`);
+    if (at < 0) return;
+    const top = (node) => node.getBoundingClientRect().top - pane.getBoundingClientRect().top;
+    const to = end && heads[at + 1] ? top(heads[at + 1]) - pane.clientHeight + 24 : top(heads[at]) - 8;
+    pane.scrollTop += to;
   }
 
   /** Which panes are shown, from the `panes` attribute. */
@@ -371,6 +474,7 @@ class PmdView extends HTMLElement {
     this.#clear();
     this.#file = file;
     this.#name = name;
+    this.#opened = source;
     const info = file.info;
     this.#part('.name').textContent = info.title ?? name;
     this.#source(source);
@@ -388,6 +492,8 @@ class PmdView extends HTMLElement {
   /** Forgets the open file and what was made to show it. */
   #clear() {
     clearTimeout(this.#timer);
+    clearTimeout(this.#typing);
+    this.#typed = null;
     this.#near.disconnect();
     for (const url of this.#urls.values()) URL.revokeObjectURL(url);
     this.#urls.clear();
@@ -399,10 +505,13 @@ class PmdView extends HTMLElement {
     this.#chunks = [];
     this.#part('.pages').replaceChildren();
     this.#part('.pages').classList.remove('stale');
-    this.#part('.source').replaceChildren();
+    this.#part('.text').replaceChildren();
+    this.#part('.sections').replaceChildren();
+    delete this.#part('.sections').dataset.found;
     this.#part('.fault').hidden = true;
     this.#part('.outline').hidden = true;
     this.#part('.pdf').disabled = true;
+    this.#part('.save').hidden = true;
   }
 
   #say(state) {
@@ -428,11 +537,21 @@ class PmdView extends HTMLElement {
     for (const problem of problems) {
       const item = document.createElement('li');
       const code = Object.assign(document.createElement('code'), { textContent: problem.code });
-      item.append(`Line ${problem.line}: ${problem.message} `, code);
+      item.append(`Line ${problem.line}: ${problem.message.replaceAll('`', '')} `, code);
       list.append(item);
     }
     note.append(lead, list);
+    if (problems.some((problem) => problem.code === 'wrong-value')) note.append(this.#settle());
     this.#part('.pages').replaceChildren(note);
+  }
+
+  /** A button that works the tables of the text out again. */
+  #settle() {
+    const button = document.createElement('button');
+    button.type = 'button';
+    button.textContent = 'Recalculate';
+    button.addEventListener('click', () => this.#change((file) => file.recalculate()));
+    return button;
   }
 
   #source(source) {
@@ -456,6 +575,7 @@ class PmdView extends HTMLElement {
       area.setAttribute('autocorrect', 'off');
       area.addEventListener('input', () => {
         this.#mirror(shown, area.value);
+        this.#sections();
         clearTimeout(this.#timer);
         this.#timer = setTimeout(() => this.#edited(), 150);
       });
@@ -463,7 +583,26 @@ class PmdView extends HTMLElement {
       node.append(shown, area);
       return { area, node };
     });
-    this.#part('.source').replaceChildren(...this.#chunks.map((chunk) => chunk.node));
+    this.#part('.text').replaceChildren(...this.#chunks.map((chunk) => chunk.node));
+    this.#sections();
+  }
+
+  /** Lists the sections of the text, each as a way to it. */
+  #sections() {
+    const names = { meta: 'Meta', body: 'Body', style: 'Style', layout: 'Layout', form: 'Form', comments: 'Comments' };
+    const heads = [...this.#part('.text').querySelectorAll('.head')];
+    const found = heads.map((head) => head.textContent.slice(5)).filter((name) => names[name]);
+    const nav = this.#part('.sections');
+    if (found.join() === nav.dataset.found) return;
+    nav.dataset.found = found.join();
+    const buttons = found.map((name) => {
+      const button = document.createElement('button');
+      button.type = 'button';
+      button.textContent = names[name];
+      button.addEventListener('click', () => this.reveal(name));
+      return button;
+    });
+    nav.replaceChildren(...buttons);
   }
 
   /** Shows under a text area the text that it holds, markers coloured. */
@@ -485,16 +624,47 @@ class PmdView extends HTMLElement {
     shown.replaceChildren(...nodes);
   }
 
+  /** Reads the text of the source pane after a change typed into it. */
+  #edited() {
+    return this.#read(this.#chunks.map((chunk) => chunk.area?.value ?? chunk.text).join('\n'));
+  }
+
+  /** Puts a new text in the source pane, and reads it. */
+  #rewrite(source) {
+    const pane = this.#part('.text');
+    const top = pane.scrollTop;
+    clearTimeout(this.#timer);
+    this.#source(source);
+    pane.scrollTop = top;
+    return this.#read(source);
+  }
+
+  /**
+   * Changes the text as a tool does: `make` gets the text as an open file
+   * and gives the new text. A change waits for the one before it, so that
+   * each one is made to the text that the last one left.
+   */
+  #change(make) {
+    this.#changes = this.#changes.then(async () => {
+      try {
+        await this.#rewrite(make(await open(this.#text)));
+      } catch (error) {
+        this.#stale([{ message: error.message }]);
+      }
+    });
+    return this.#changes;
+  }
+
   /** Reads the text again after a change to it, and shows its pages. */
-  async #edited() {
-    const source = this.#chunks.map((chunk) => chunk.area?.value ?? chunk.text).join('\n');
+  async #read(source) {
     const turn = ++this.#turn;
     this.#text = source;
+    this.#part('.save').hidden = source === this.#opened;
     let file;
     try {
       file = await open(source);
     } catch (error) {
-      if (turn === this.#turn) this.#stale(error.message);
+      if (turn === this.#turn) this.#stale([{ message: error.message }]);
       return;
     }
     if (turn !== this.#turn) return;
@@ -508,8 +678,7 @@ class PmdView extends HTMLElement {
       this.#part('.pdf').disabled = false;
       this.#sheets();
     } else if (this.#part('.sheet')) {
-      const [first] = info.problems;
-      this.#stale(`Line ${first.line}: ${first.message}.`);
+      this.#stale(info.problems);
     } else {
       this.#file = file;
       this.#problems(info.problems);
@@ -518,10 +687,32 @@ class PmdView extends HTMLElement {
   }
 
   /** Says why the text has no pages, and keeps the pages it had. */
-  #stale(message) {
+  #stale(problems) {
     const kept = this.#part('.sheet') ? ' The pages show the text as it was before.' : '';
+    const sums = problems.every((problem) => problem.code === 'wrong-value');
+    const lead = document.createElement('p');
+    lead.textContent = sums
+      ? `A number no longer agrees with its formula.${kept}`
+      : `This text is not valid PMD.${kept}`;
+    const list = document.createElement('ul');
+    for (const { line, message } of problems.slice(0, 5)) {
+      const item = document.createElement('li');
+      // The marks around a name or a number are for a terminal.
+      const said = message.replaceAll('`', '');
+      item.textContent = line ? `Line ${line}: ${said}` : said;
+      list.append(item);
+    }
+    if (problems.length > 5) {
+      const more = document.createElement('li');
+      more.textContent = `and ${problems.length - 5} more`;
+      list.append(more);
+    }
+    const said = document.createElement('div');
+    said.append(lead, list);
     const fault = this.#part('.fault');
-    fault.textContent = `${message}${kept}`;
+    fault.replaceChildren(said);
+    fault.classList.toggle('sums', sums);
+    if (problems.some((problem) => problem.code === 'wrong-value')) fault.append(this.#settle());
     fault.hidden = false;
     this.#part('.pages').classList.add('stale');
   }
@@ -639,7 +830,8 @@ class PmdView extends HTMLElement {
     const url = URL.createObjectURL(picture);
     this.#urls.set(index, url);
     const image = Object.assign(new Image(), { src: url, alt: '', draggable: false });
-    sheet.append(image, this.#layer(index));
+    const text = this.#file.text(index);
+    sheet.append(image, this.#layer(text), this.#fields(text.fields));
   }
 
   /** Draws a sheet again, and shows the new picture once it is ready. */
@@ -656,7 +848,18 @@ class PmdView extends HTMLElement {
     }
     URL.revokeObjectURL(this.#urls.get(index));
     this.#urls.set(index, url);
-    sheet.replaceChildren(image, this.#layer(index));
+    const text = file.text(index);
+    sheet.querySelector('img').replaceWith(image);
+    sheet.querySelector('.layer').replaceWith(this.#layer(text));
+    // Fields that are where they were stay, and so does the one typed into.
+    const fields = sheet.querySelector('.fields');
+    if (fields.dataset.key !== this.#key(text.fields)) {
+      fields.replaceWith(this.#fields(text.fields));
+      return;
+    }
+    [...fields.children].forEach((input, at) => {
+      if (input !== this.#root.activeElement) this.#hold(input, text.fields[at]);
+    });
   }
 
   #drop(sheet) {
@@ -667,10 +870,84 @@ class PmdView extends HTMLElement {
     sheet.replaceChildren();
   }
 
-  /** The text and the links of a page, to lie over its picture. */
-  #layer(index) {
+  /** What says whether the fields of a page are where they were. */
+  #key(fields) {
+    return JSON.stringify(fields.map((field) => field.toSpliced(3, 1)));
+  }
+
+  /** Makes a field show the value that the form section gives it. */
+  #hold(input, [, kind, option, value]) {
+    if (kind === 'field') input.value = value ?? '';
+    else input.checked = kind === 'check' ? value === 'yes' : value === option;
+  }
+
+  /**
+   * The form fields of a page, to lie over its picture. What is typed into
+   * one goes into the form section of the text, and the page paints it.
+   */
+  #fields(fields) {
     const { width, height } = this.#file.info;
-    const { words, links } = this.#file.text(index);
+    const box = document.createElement('div');
+    box.className = 'fields';
+    box.dataset.key = this.#key(fields);
+    box.style.width = `${width}px`;
+    box.style.height = `${height}px`;
+    for (const field of fields) {
+      const [name, kind, option, , x, y, w, h, face, size] = field;
+      const input = document.createElement('input');
+      input.type = { field: 'text', check: 'checkbox', choice: 'radio' }[kind];
+      const said = name.replaceAll('-', ' ');
+      input.setAttribute('aria-label', option ? `${said}: ${option}` : said);
+      Object.assign(input.style, {
+        left: `${x}px`,
+        top: `${y}px`,
+        width: `${w}px`,
+        height: `${h}px`,
+      });
+      if (kind === 'field') {
+        input.style.font = `${size}px ${this.#family(face)}`;
+        input.autocomplete = 'off';
+        input.spellcheck = false;
+        input.addEventListener('input', () => this.#fill(name, input.value, 300));
+        input.addEventListener('change', () => this.#fill(name, input.value, 0));
+      } else if (kind === 'check') {
+        input.addEventListener('change', () => this.#fill(name, input.checked ? 'yes' : 'no', 0));
+      } else {
+        input.name = `pmd-${this.#id}-${name}`;
+        input.addEventListener('change', () => this.#fill(name, option, 0));
+      }
+      this.#hold(input, field);
+      box.append(input);
+    }
+    return box;
+  }
+
+  /**
+   * Gives a form field a value, after `wait` milliseconds without another
+   * one for the same field. A value that waits is written before the value
+   * of another field is taken.
+   */
+  #fill(name, value, wait) {
+    if (this.#typed && this.#typed.name !== name) this.#filled();
+    clearTimeout(this.#typing);
+    this.#typed = { name, value };
+    if (wait) this.#typing = setTimeout(() => this.#filled(), wait);
+    else this.#filled();
+  }
+
+  #filled() {
+    clearTimeout(this.#typing);
+    const typed = this.#typed;
+    this.#typed = null;
+    if (!typed) return;
+    this.#change((file) => file.fill(typed.name, typed.value)).then(() => {
+      if (!this.#part('.source').hidden) this.reveal('form', { end: true });
+    });
+  }
+
+  /** The text and the links of a page, to lie over its picture. */
+  #layer({ words, links }) {
+    const { width, height } = this.#file.info;
     const layer = document.createElement('div');
     layer.className = 'layer';
     layer.style.width = `${width}px`;
@@ -756,6 +1033,16 @@ class PmdView extends HTMLElement {
     const k = sheet.clientWidth / this.#file.info.width;
     const calm = matchMedia('(prefers-reduced-motion: reduce)').matches;
     holder.scrollTo({ top: sheet.offsetTop + y * k - 16, behavior: calm ? 'auto' : 'smooth' });
+  }
+
+  /** Gives the text of the file, with what was changed in it, as a file. */
+  #save() {
+    const url = URL.createObjectURL(new Blob([this.#text], { type: 'text/plain' }));
+    const link = document.createElement('a');
+    link.href = url;
+    link.download = this.#name.endsWith('.pmd') ? this.#name : `${this.#name}.pmd`;
+    link.click();
+    setTimeout(() => URL.revokeObjectURL(url), 10_000);
   }
 
   #download() {
