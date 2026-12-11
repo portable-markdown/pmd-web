@@ -177,6 +177,9 @@ button:disabled { opacity: 0.45; cursor: default; }
   background: #fff;
   overflow: hidden;
 }
+/* The height of a sheet comes from its width. Safari gives a flex item with
+   an aspect-ratio and a width of min() the wrong height. */
+.sheet::before { content: ''; display: block; padding-top: var(--tall); }
 .sheet img { position: absolute; inset: 0; width: 100%; height: 100%; display: block; }
 .layer { position: absolute; left: 0; top: 0; transform-origin: 0 0; transform: scale(var(--k, 1)); }
 .line { position: absolute; white-space: pre; line-height: 1; color: transparent; }
@@ -782,7 +785,7 @@ class PmdView extends HTMLElement {
       this.#near.observe(sheet);
     }
     sheets.forEach((sheet, index) => {
-      sheet.style.aspectRatio = `${width} / ${height}`;
+      sheet.style.setProperty('--tall', `${(100 * height) / width}%`);
       sheet.setAttribute('aria-label', `Page ${labels[index] ?? index + 1}`);
       if (sheet.firstChild) this.#redraw(sheet);
     });
@@ -972,10 +975,10 @@ class PmdView extends HTMLElement {
       row.style.left = `${line[0][1]}px`;
       // With a line as high as its text is large, this is where its baseline is.
       row.style.top = `${baseline - (size * (1 + ascent - descent)) / 2}px`;
-      row.style.font = `${size}px ${this.#family(face)}`;
+      row.style.font = `${size}px/1 ${this.#family(face)}`;
       line.forEach(([face, x, , size, text], at) => {
         const span = document.createElement('span');
-        span.style.font = `${size}px ${this.#family(face)}`;
+        span.style.font = `${size}px/1 ${this.#family(face)}`;
         const next = line[at + 1];
         let apart = false;
         if (next) {
