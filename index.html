@@ -1,0 +1,41 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>pmd-view</title>
+<style>
+html, body { height: 100%; }
+body { margin: 0; display: flex; flex-direction: column; font: 15px/1.4 system-ui, sans-serif; }
+nav { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; padding: 8px 12px; }
+nav button { font: inherit; }
+nav button[aria-pressed="true"] { font-weight: 700; }
+pmd-view { display: block; flex: 1; min-height: 0; }
+</style>
+</head>
+<body>
+<!-- The viewer on a page with nothing else, for trying it. -->
+<nav>
+  <span>A sample of the specification:</span>
+  <button type="button" data-sample="article" aria-pressed="true">Article</button>
+  <button type="button" data-sample="report" aria-pressed="false">Report</button>
+  <button type="button" data-sample="invoice" aria-pressed="false">Invoice</button>
+  <button type="button" data-sample="form" aria-pressed="false">Form</button>
+</nav>
+<pmd-view panes="source pages" src="samples/article.pmd"></pmd-view>
+<script type="module">
+import './pmd-view.js';
+
+const view = document.querySelector('pmd-view');
+const samples = [...document.querySelectorAll('[data-sample]')];
+for (const button of samples) {
+  button.addEventListener('click', () => {
+    for (const other of samples) other.setAttribute('aria-pressed', String(other === button));
+    // Without the attribute, a sample that is chosen again is fetched again.
+    view.removeAttribute('src');
+    view.setAttribute('src', `samples/${button.dataset.sample}.pmd`);
+  });
+}
+</script>
+</body>
+</html>

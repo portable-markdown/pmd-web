@@ -7,6 +7,7 @@ A viewer for [Portable Markdown](https://github.com/portable-markdown/spec) file
 | `pmd.wasm` | The `pmd-web` crate of the implementation, compiled. `bun run build` builds it. It is not in the repository. |
 | `pmd.js` | Opens a file with the module and gives its pages as SVG, its text, its fonts and its PDF. |
 | `pmd-view.js` | The `<pmd-view>` element, which shows a file on a page: `<pmd-view src="report.pmd"></pmd-view>`. |
+| `index.html` | A bare page that shows the samples of the specification in the viewer. |
 
 ## The implementation
 
@@ -27,6 +28,8 @@ bun test
 ```
 
 `bun run build` compiles the module, which needs Rust. `bun test` checks that the module lays the samples out as the native build does.
+
+`bun run serve` serves the page to this machine and prints its address. The samples of the specification are at `/samples/`. A page of another repository can be served with the viewer: `serve(port, directory)` in `serve.js` serves the files of the directory before its own.
 
 ## Licence
 
