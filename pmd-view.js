@@ -4,8 +4,12 @@
 //   <pmd-view src="report.pmd"></pmd-view>
 //
 // Attributes:
-//   src    where the file is. Or call `load(text, name)` with its text.
-//   panes  what is shown: "pages" (the default), "source", or "source pages".
+//   src       where the file is. Or call `load(text, name)` with its text.
+//   panes     what is shown: "pages" (the default), "source", or "source pages".
+//   editable  the text of the file can be changed, and the pages follow it.
+//
+// `source` is the text of the file, with what was changed in it. `pmd-open`
+// tells of a file that was opened and `pmd-edit` of a change to its text.
 //
 // Each page is an SVG picture that the reference implementation draws, in an
 // <img>, so nothing in a file runs as part of the page that shows it. Over
@@ -75,12 +79,44 @@ button:disabled { opacity: 0.45; cursor: default; }
   border-top: 1px solid rgb(255 255 255 / 0.18);
   color: #dce7f5;
   font: 13px/1.55 ui-monospace, "SF Mono", Menlo, Consolas, monospace;
-  white-space: pre-wrap;
-  overflow-wrap: anywhere;
   tab-size: 4;
 }
+/* The text is in a text area that paints nothing but its caret. Under it is
+   the same text with its markers coloured, which also gives it its height. */
+.chunk {
+  display: grid;
+  margin-left: -0.75rem;
+  padding-left: calc(0.75rem - 3px);
+  border-left: 3px solid transparent;
+}
+.chunk:has(textarea:focus-visible) { border-left-color: var(--mark); }
+.chunk pre, .chunk textarea {
+  grid-area: 1 / 1;
+  min-width: 0;
+  margin: 0;
+  padding: 0;
+  border: 0;
+  border-radius: 0;
+  font: inherit;
+  letter-spacing: 0;
+  tab-size: inherit;
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+}
+.chunk textarea {
+  width: 100%;
+  resize: none;
+  overflow: hidden;
+  outline: 0;
+  background: none;
+  color: transparent;
+  caret-color: #fff;
+}
+.chunk textarea::selection { background: rgb(255 229 107 / 0.35); color: transparent; }
 .source .head { color: var(--mark); }
 .source .cut { color: var(--pale); font-style: italic; }
+.fault { margin: 0; padding: 0.4rem 0.75rem; background: #b3261e; color: #fff; }
+.pages.stale .sheet { opacity: 0.5; }
 .pages {
   position: relative;
   overflow: auto;
@@ -128,8 +164,9 @@ const html = `
   <button class="toggle" type="button" data-pane="pages">Pages</button>
   <button class="pdf" type="button" disabled>Download PDF</button>
 </div>
+<p class="fault" role="status" hidden></p>
 <div class="panes">
-  <pre class="source" tabindex="0" aria-label="The text of the file"></pre>
+  <div class="source" role="group" aria-label="The text of the file"></div>
   <div class="pages" tabindex="0" aria-label="The pages of the file"></div>
 </div>
 </div>
@@ -145,46 +182,56 @@ function safe(target) {
   }
 }
 
+const marker = (line) => line.startsWith('%PMD:') || line.startsWith('%PMD-');
+
 /**
- * The lines of a file as a reader wants them: everything but the bulk that
- * is not written to be read, which is the base64 of an asset and most of a
- * recorded layout.
+ * The text of a file in parts, which give the file again when a line end
+ * joins them. A part with a `note` is bulk that is not written to be read,
+ * which is the base64 of an asset and most of a recorded layout: the note
+ * is shown in its place.
  */
-function readable(source) {
-  const lines = [];
-  let cut = null;
+function parts(source) {
+  const out = [];
+  let lines = [];
+  let cut = false;
+  let base64 = false;
   let kept = 0;
   let section = '';
   const flush = () => {
-    if (!cut) return;
-    const text = cut.base64
-      ? `… ${cut.lines} lines of base64, ${Math.ceil(cut.bytes / 1024)} kB`
-      : `… ${cut.lines} more lines`;
-    lines.push({ kind: 'cut', text });
-    cut = null;
+    if (!lines.length) return;
+    const text = lines.join('\n');
+    if (!cut) out.push({ text });
+    else if (!base64) out.push({ text, note: `… ${lines.length} more lines` });
+    else {
+      const size = Math.ceil((text.length + 1) / 1024);
+      out.push({ text, note: `… ${lines.length} lines of base64, ${size} kB` });
+    }
+    lines = [];
   };
   for (const line of source.split('\n')) {
-    if (line.startsWith('%PMD:') || line.startsWith('%PMD-')) {
-      flush();
+    let hide = false;
+    if (marker(line)) {
       const words = line.split(' ');
       section = words[0] === '%PMD:asset' && words[3] === 'base64' ? 'base64' : words[0];
       kept = 0;
-      lines.push({ kind: 'head', text: line });
     } else if (section === 'base64' || (section === '%PMD:layout' && kept >= 12)) {
-      cut ??= { lines: 0, bytes: 0, base64: section === 'base64' };
-      cut.lines += 1;
-      cut.bytes += line.length + 1;
+      hide = true;
     } else {
       kept += 1;
-      lines.push({ kind: 'text', text: line });
     }
+    if (hide !== cut) {
+      flush();
+      cut = hide;
+      base64 = section === 'base64';
+    }
+    lines.push(line);
   }
   flush();
-  return lines;
+  return out;
 }
 
 class PmdView extends HTMLElement {
-  static observedAttributes = ['src', 'panes'];
+  static observedAttributes = ['src', 'panes', 'editable'];
 
   #root = this.attachShadow({ mode: 'open' });
   #id = ++serial;
@@ -192,9 +239,16 @@ class PmdView extends HTMLElement {
   #name = '';
   /** What is being opened: a later call makes an earlier one give up. */
   #turn = 0;
-  /** The fonts of the open file, and how high and deep each one is. */
+  /** The text of the file, and the parts of it that the source pane shows. */
+  #text = '';
+  #chunks = [];
+  /** Runs when the text has not been changed for a moment. */
+  #timer;
+  /** The fonts of the open file, their bytes, and how high and deep each is. */
   #faces = [];
+  #bytes = [];
   #metrics = [];
+  #round = 0;
   #urls = new Map();
   /** Measures words, to tell where two of them have a space between them. */
   #pen = document.createElement('canvas').getContext('2d');
@@ -240,6 +294,9 @@ class PmdView extends HTMLElement {
 
   attributeChangedCallback(name, before, value) {
     if (name === 'panes') this.#show();
+    if (name === 'editable') {
+      for (const { area } of this.#chunks) if (area) area.readOnly = value === null;
+    }
     if (name === 'src' && value !== null && value !== before) this.#fetch(value);
   }
 
@@ -250,6 +307,11 @@ class PmdView extends HTMLElement {
   /** What the open file says of itself: see `PmdFile.info` in `pmd.js`. */
   get info() {
     return this.#file?.info ?? null;
+  }
+
+  /** The text of the file, with what was changed in it. */
+  get source() {
+    return this.#text;
   }
 
   /** Which panes are shown, from the `panes` attribute. */
@@ -325,15 +387,20 @@ class PmdView extends HTMLElement {
 
   /** Forgets the open file and what was made to show it. */
   #clear() {
+    clearTimeout(this.#timer);
     this.#near.disconnect();
     for (const url of this.#urls.values()) URL.revokeObjectURL(url);
     this.#urls.clear();
     for (const face of this.#faces) if (face) document.fonts.delete(face);
     this.#faces = [];
+    this.#bytes = [];
     this.#metrics = [];
     this.#file = null;
+    this.#chunks = [];
     this.#part('.pages').replaceChildren();
+    this.#part('.pages').classList.remove('stale');
     this.#part('.source').replaceChildren();
+    this.#part('.fault').hidden = true;
     this.#part('.outline').hidden = true;
     this.#part('.pdf').disabled = true;
   }
@@ -365,25 +432,112 @@ class PmdView extends HTMLElement {
       list.append(item);
     }
     note.append(lead, list);
-    this.#part('.pages').append(note);
+    this.#part('.pages').replaceChildren(note);
   }
 
   #source(source) {
-    const nodes = readable(source).map(({ kind, text }) => {
-      if (kind === 'text') return `${text}\n`;
-      return Object.assign(document.createElement('span'), {
-        className: kind,
-        textContent: `${text}\n`,
+    this.#text = source;
+    const fixed = !this.hasAttribute('editable');
+    this.#chunks = parts(source).map(({ text, note }) => {
+      const node = document.createElement('div');
+      if (note) {
+        node.className = 'cut';
+        node.textContent = note;
+        return { text, node };
+      }
+      node.className = 'chunk';
+      const shown = document.createElement('pre');
+      shown.setAttribute('aria-hidden', 'true');
+      const area = document.createElement('textarea');
+      Object.assign(area, { value: text, readOnly: fixed, spellcheck: false, rows: 1 });
+      area.setAttribute('aria-label', 'The text of the file');
+      area.setAttribute('autocapitalize', 'off');
+      area.setAttribute('autocomplete', 'off');
+      area.setAttribute('autocorrect', 'off');
+      area.addEventListener('input', () => {
+        this.#mirror(shown, area.value);
+        clearTimeout(this.#timer);
+        this.#timer = setTimeout(() => this.#edited(), 150);
       });
+      this.#mirror(shown, text);
+      node.append(shown, area);
+      return { area, node };
     });
-    this.#part('.source').replaceChildren(...nodes);
+    this.#part('.source').replaceChildren(...this.#chunks.map((chunk) => chunk.node));
   }
 
-  /** Gives the page the fonts of the file, for the text over the pictures. */
+  /** Shows under a text area the text that it holds, markers coloured. */
+  #mirror(shown, text) {
+    const nodes = [];
+    let plain = '';
+    for (const line of text.split('\n')) {
+      if (marker(line)) {
+        const head = Object.assign(document.createElement('span'), { className: 'head' });
+        head.textContent = line;
+        nodes.push(plain, head);
+        plain = '\n';
+      } else {
+        plain += `${line}\n`;
+      }
+    }
+    // The space keeps a last line that is empty as high as a line.
+    nodes.push(`${plain.slice(0, -1)} `);
+    shown.replaceChildren(...nodes);
+  }
+
+  /** Reads the text again after a change to it, and shows its pages. */
+  async #edited() {
+    const source = this.#chunks.map((chunk) => chunk.area?.value ?? chunk.text).join('\n');
+    const turn = ++this.#turn;
+    this.#text = source;
+    let file;
+    try {
+      file = await open(source);
+    } catch (error) {
+      if (turn === this.#turn) this.#stale(error.message);
+      return;
+    }
+    if (turn !== this.#turn) return;
+    const info = file.info;
+    if (info.valid) {
+      await this.#fonts(file, turn);
+      if (turn !== this.#turn) return;
+      this.#file = file;
+      this.#part('.name').textContent = info.title ?? this.#name;
+      this.#part('.fault').hidden = true;
+      this.#part('.pdf').disabled = false;
+      this.#sheets();
+    } else if (this.#part('.sheet')) {
+      const [first] = info.problems;
+      this.#stale(`Line ${first.line}: ${first.message}.`);
+    } else {
+      this.#file = file;
+      this.#problems(info.problems);
+    }
+    this.dispatchEvent(new CustomEvent('pmd-edit', { detail: info }));
+  }
+
+  /** Says why the text has no pages, and keeps the pages it had. */
+  #stale(message) {
+    const kept = this.#part('.sheet') ? ' The pages show the text as it was before.' : '';
+    const fault = this.#part('.fault');
+    fault.textContent = `${message}${kept}`;
+    fault.hidden = false;
+    this.#part('.pages').classList.add('stale');
+  }
+
+  /**
+   * Gives the page the fonts of the file, for the text over the pictures.
+   * A font that the file had before a change to its text is kept.
+   */
   async #fonts(file, turn) {
-    const loading = Array.from({ length: file.info.faces }, async (_, index) => {
+    const round = ++this.#round;
+    const same = (a, b) => a?.length === b.length && a.every((byte, at) => byte === b[at]);
+    const bytes = Array.from({ length: file.info.faces }, (_, index) => file.face(index));
+    const loading = bytes.map(async (data, index) => {
+      if (same(this.#bytes[index], data)) return this.#faces[index];
       try {
-        const face = new FontFace(`pmd-${this.#id}-${index}`, file.face(index));
+        const face = new FontFace(`pmd-${this.#id}-${round}-${index}`, data);
         await face.load();
         return face;
       } catch {
@@ -393,39 +547,61 @@ class PmdView extends HTMLElement {
     });
     const faces = await Promise.all(loading);
     if (turn !== this.#turn) return;
-    this.#faces = faces;
-    this.#metrics = faces.map((face) => {
+    const metrics = faces.map((face, index) => {
       if (!face) return [0.8, 0.2];
+      if (face === this.#faces[index]) return this.#metrics[index];
       document.fonts.add(face);
       this.#pen.font = `100px "${face.family}"`;
       const measured = this.#pen.measureText('Hg');
       return [measured.fontBoundingBoxAscent / 100, measured.fontBoundingBoxDescent / 100];
     });
+    this.#faces.forEach((face, index) => {
+      if (face && face !== faces[index]) document.fonts.delete(face);
+    });
+    this.#faces = faces;
+    this.#bytes = bytes;
+    this.#metrics = metrics;
   }
 
-  /** Makes a sheet for every page. A sheet is drawn when it comes near. */
+  /**
+   * Makes a sheet for every page. A sheet is drawn when it comes near. The
+   * sheets of the pages that the text had before a change are kept, and
+   * those that are drawn are drawn again.
+   */
   #sheets() {
     const { pages, width, height, labels, outline } = this.#file.info;
     const holder = this.#part('.pages');
+    holder.classList.remove('stale');
     holder.style.setProperty('--natural', `${(width * 96) / 72}px`);
-    const sheets = Array.from({ length: pages }, (_, index) => {
+    const sheets = [...holder.querySelectorAll('.sheet')];
+    const fresh = !sheets.length;
+    if (fresh) holder.replaceChildren();
+    for (const sheet of sheets.splice(pages)) {
+      this.#near.unobserve(sheet);
+      this.#drop(sheet);
+      sheet.remove();
+    }
+    while (sheets.length < pages) {
       const sheet = document.createElement('div');
       sheet.className = 'sheet';
-      sheet.style.aspectRatio = `${width} / ${height}`;
-      sheet.dataset.page = index;
+      sheet.dataset.page = sheets.length;
       sheet.setAttribute('role', 'group');
+      holder.append(sheet);
+      sheets.push(sheet);
+      this.#near.observe(sheet);
+    }
+    sheets.forEach((sheet, index) => {
+      sheet.style.aspectRatio = `${width} / ${height}`;
       sheet.setAttribute('aria-label', `Page ${labels[index] ?? index + 1}`);
-      return sheet;
+      if (sheet.firstChild) this.#redraw(sheet);
     });
-    holder.replaceChildren(...sheets);
-    holder.scrollTop = 0;
-    for (const sheet of sheets) this.#near.observe(sheet);
+    if (fresh) holder.scrollTop = 0;
 
     const select = this.#part('.outline');
     const first = new Option('Contents', '', true, true);
     first.disabled = true;
     const entries = outline.map(([level, text], index) => {
-      return new Option(`${'  '.repeat(level - 1)}${text}`, index);
+      return new Option(`${'  '.repeat(level - 1)}${text}`, index);
     });
     select.replaceChildren(first, ...entries);
     select.hidden = outline.length < 2;
@@ -464,6 +640,23 @@ class PmdView extends HTMLElement {
     this.#urls.set(index, url);
     const image = Object.assign(new Image(), { src: url, alt: '', draggable: false });
     sheet.append(image, this.#layer(index));
+  }
+
+  /** Draws a sheet again, and shows the new picture once it is ready. */
+  async #redraw(sheet) {
+    const file = this.#file;
+    const index = Number(sheet.dataset.page);
+    const picture = new Blob([file.page(index)], { type: 'image/svg+xml' });
+    const url = URL.createObjectURL(picture);
+    const image = Object.assign(new Image(), { src: url, alt: '', draggable: false });
+    await image.decode().catch(() => {});
+    if (file !== this.#file || !sheet.firstChild || !sheet.isConnected) {
+      URL.revokeObjectURL(url);
+      return;
+    }
+    URL.revokeObjectURL(this.#urls.get(index));
+    this.#urls.set(index, url);
+    sheet.replaceChildren(image, this.#layer(index));
   }
 
   #drop(sheet) {
