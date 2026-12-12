@@ -1,0 +1,96 @@
+%PMD-0.1
+%PMD:meta
+title: What a figure, a note, a table of contents and a mark are
+subject: A test document for the meaning of directives: issue 4 and pull request 15 of the specification.
+date: 2026-12-11
+lang: en
+%PMD:body
+# What a figure, a note, a table of contents and a mark are {#top}
+
+This document goes with the proposal to give five directive names a meaning ([issue 4](https://github.com/portable-markdown/spec/issues/4), [pull request 15](https://github.com/portable-markdown/spec/pull/15)). Today the samples use `figure`, `note`, `contents`, `page-break` and `mark`, and the specification says that they mean nothing. A program that reads the document aloud then gives each of them as a group with no role.
+
+::: contents
+## Contents {#contents}
+
+- [A figure and its caption](#figures), page :page{of=figures}
+- [A note](#notes), page :page{of=notes}
+- [A highlighted passage](#marks), page :page{of=marks}
+- [A name in the other form](#forms), page :page{of=forms}
+:::
+
+The list above is in a `contents` directive. In the reading view it is a navigation landmark with the name "Contents", so a screen reader user can jump to it.
+
+## 1. A figure and its caption {#figures}
+
+::: figure {#fig-last}
+![A bar chart: Europe 4.8, Americas 6.9, Asia 2.4](asset:chart)
+
+Figure 1. The caption is the last block, a paragraph with no image in it.
+:::
+
+::: figure {#fig-first}
+Figure 2. The caption is the first block, because the last block is not a paragraph.
+
+| Region | Q3 |
+|:--|--:|
+| Europe | 4.8 |
+| Asia | 2.4 |
+:::
+
+::: figure {#fig-none}
+![A bar chart with no caption](asset:chart)
+:::
+
+::: figure {#fig-code}
+```
+SELECT region, SUM(amount) FROM invoices GROUP BY region;
+```
+
+Figure 4. A figure may hold code, with a caption.
+:::
+
+The third figure holds one block, so it has no caption. In the reading view each figure is a figure, and the captions of figures 1, 2 and 4 are tied to them.
+
+## 2. A note {#notes}
+
+::: note
+A note is a passage set apart from the text around it. A screen reader says where it starts and where it ends.
+:::
+
+::: warning
+This directive is named `warning`, which has no meaning. It is read as its content: a group of blocks with no role.
+:::
+
+:: page-break
+
+## 3. A highlighted passage {#marks}
+
+The figures are :mark[not yet audited], and the report says so.
+
+The words "not yet audited" are a highlighted passage. A browser gives it as marked text, and some screen readers say so.
+
+## 4. A name in the other form {#forms}
+
+A name has its meaning in one form only. Here `note` is an inline directive, :note[with these words], and it means nothing: it is read as its content.
+
+::: mark
+This block is in a `mark` directive with content. It is read as its content, and it is not a highlighted passage.
+:::
+
+A page break is for layout only. The heading "3. A highlighted passage" starts a new page because a `page-break` leaf directive stands before it. To a reader it is nothing: the reading view shows where that page starts, as it does for any page.
+%PMD:style
+%FONTS r b m
+%INCLUDE base.css
+figure { margin-top: 1em; margin-bottom: 1em; font-size: 0.9em; color: #333; }
+figure img { width: 40%; }
+warning { border-inline-start: 2pt solid #999; padding: 6pt 10pt; }
+pre { font-family: "Noto Sans Mono"; font-size: 0.85em; background-color: #f3f3f0; padding: 6pt 8pt; }
+code { font-family: "Noto Sans Mono"; font-size: 0.9em; }
+%PMD:asset chart image/svg+xml utf8
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 130 60">
+  <rect x="10" y="22" width="30" height="38" fill="#2e6e5a"/>
+  <rect x="50" y="5" width="30" height="55" fill="#2e6e5a"/>
+  <rect x="90" y="41" width="30" height="19" fill="#2e6e5a"/>
+</svg>
+%FONT-ASSETS r b m
+%PMD:end

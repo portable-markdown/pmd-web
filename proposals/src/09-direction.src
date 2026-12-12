@@ -1,0 +1,62 @@
+%PMD-0.1
+%PMD:meta
+title: The direction of text
+subject: A test document for direction in the body: issue 9 and pull request 20 of the specification.
+date: 2026-12-11
+lang: en
+dir: ltr
+%PMD:body
+# The direction of text {#top}
+
+This document goes with the proposal to give the direction of text in the body, with a `dir` meta key and a `dir` attribute, and no longer in the style ([issue 9](https://github.com/portable-markdown/spec/issues/9), [pull request 20](https://github.com/portable-markdown/spec/pull/20)). A program that reads the body and ignores the style then still knows which way each passage reads.
+
+The reference implementation does not lay out right-to-left text yet, so this file has no pages. Its text can still be read: open the reading view. Every case below says what to look for there.
+
+## 1. A block that reads from right to left {#block}
+
+::: note {lang=he dir=rtl}
+הפגישה בשעה 10:30.
+:::
+
+The note is in Hebrew: "The meeting is at 10:30." It starts at the right edge of the column, its bar is on the right, and the full stop is at the left end of the line.
+
+## 2. A passage inside a line {#inline}
+
+The shop :span[חנות ספרים]{lang=he dir=rtl} - 5 stars.
+
+An inline directive with `dir` is set apart from the text around it. The line reads: "The shop", the two Hebrew words, a hyphen, and "5 stars". Without that, the number 5 would move to the other side of the Hebrew words.
+
+## 3. A table row {#row}
+
+| Name | Number |
+|:--|--:|
+| Dana | 12 |
+| דנה | 12 | {lang=he dir=rtl}
+
+A `dir` on a row gives its direction to the cells of the row, and does not move the columns: the name is in the first column in both rows.
+
+## 4. Code is always left to right {#code}
+
+::: note {lang=he dir=rtl}
+שלום עולם
+
+```
+x = 10 + 30;
+```
+
+- אחת
+- שתיים
+:::
+
+In this note the paragraph and the list read from right to left, and the dots of the list are on the right. The code block between them reads from left to right, whatever is around it.
+
+## 5. The whole body {#body}
+
+The `dir` meta key of this file is `ltr`. The file `09-direction-rtl.pmd` has `dir: rtl`, and its whole body reads from right to left.
+%PMD:style
+%FONTS r b m
+%INCLUDE base.css
+pre { font-family: "Noto Sans Mono"; font-size: 0.85em; }
+code { font-family: "Noto Sans Mono"; font-size: 0.9em; }
+%FONT-ASSETS r b m
+%PMD:end
