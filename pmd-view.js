@@ -24,9 +24,11 @@
 // <img>, so nothing in a file runs as part of the page that shows it. Over
 // the picture is the text of the page, set in the fonts of the file but not
 // painted, so that it can be selected, searched and read aloud, and the
-// links of the page.
+// links of the page. An image in a page is one still picture, though its
+// asset is an animation: see `pmd-still.js`.
 
 import { open } from './pmd.js';
+import { stillPage } from './pmd-still.js';
 
 let serial = 0;
 
@@ -855,7 +857,7 @@ class PmdView extends HTMLElement {
   #draw(sheet) {
     if (sheet.firstChild || !this.#file) return;
     const index = Number(sheet.dataset.page);
-    const picture = new Blob([this.#file.page(index)], { type: 'image/svg+xml' });
+    const picture = new Blob([stillPage(this.#file.page(index))], { type: 'image/svg+xml' });
     const url = URL.createObjectURL(picture);
     this.#urls.set(index, url);
     const image = Object.assign(new Image(), { src: url, alt: '', draggable: false });
@@ -867,7 +869,7 @@ class PmdView extends HTMLElement {
   async #redraw(sheet) {
     const file = this.#file;
     const index = Number(sheet.dataset.page);
-    const picture = new Blob([file.page(index)], { type: 'image/svg+xml' });
+    const picture = new Blob([stillPage(file.page(index))], { type: 'image/svg+xml' });
     const url = URL.createObjectURL(picture);
     const image = Object.assign(new Image(), { src: url, alt: '', draggable: false });
     await image.decode().catch(() => {});
