@@ -8,6 +8,10 @@
 //   panes     what is shown: "pages" (the default), "source", or "source pages".
 //   editable  the text of the file can be changed, and the pages follow it.
 //
+// The pages are as wide as their pane at most. The control for their size
+// in the bar shows them at their size on paper, or up to four times as
+// large, for a reader who needs large text, and the pane then scrolls.
+//
 // The fields of a form can be filled in on its pages. What is typed goes
 // into the form section of the file, and nowhere else.
 //
@@ -168,12 +172,15 @@ button:disabled { opacity: 0.45; cursor: default; }
   display: flex;
   flex-direction: column;
   align-items: center;
+  /* A sheet that is wider than the pane starts at its left edge, where it
+     can be reached. A browser that does not know the word keeps the line above. */
+  align-items: safe center;
   gap: 1.25rem;
 }
 .sheet {
   position: relative;
   flex: none;
-  width: min(100%, var(--natural));
+  width: var(--wide, min(100%, var(--natural)));
   background: #fff;
   overflow: hidden;
 }
@@ -233,6 +240,14 @@ const html = `
   <span class="name"></span>
   <span class="state" role="status"></span>
   <select class="outline" aria-label="Go to a heading" hidden></select>
+  <select class="zoom" aria-label="Size of the pages">
+    <option value="">Fit</option>
+    <option value="1">100%</option>
+    <option value="1.5">150%</option>
+    <option value="2">200%</option>
+    <option value="3">300%</option>
+    <option value="4">400%</option>
+  </select>
   <button class="toggle" type="button" data-pane="source">Source</button>
   <button class="toggle" type="button" data-pane="pages">Pages</button>
   <button class="save" type="button" hidden>Download .pmd</button>
@@ -356,6 +371,7 @@ class PmdView extends HTMLElement {
       this.#go(page, y);
       event.target.selectedIndex = 0;
     });
+    this.#part('.zoom').addEventListener('change', (event) => this.#zoom(event.target.value));
     const pages = this.#part('.pages');
     pages.addEventListener('scroll', () => this.#where(), { passive: true });
     // A page is drawn when it comes near, and dropped when it is far.
@@ -435,6 +451,7 @@ class PmdView extends HTMLElement {
       this.#part(`[data-pane="${pane}"]`).setAttribute('aria-pressed', pressed);
     }
     this.#part('.panes').classList.toggle('both', panes.length === 2);
+    this.#part('.zoom').hidden = !panes.includes('pages');
     this.#fit();
   }
 
@@ -799,6 +816,15 @@ class PmdView extends HTMLElement {
     });
     select.replaceChildren(first, ...entries);
     select.hidden = outline.length < 2;
+    this.#fit();
+    this.#where();
+  }
+
+  /** Shows the pages at their size on paper, or larger, or as wide as the pane. */
+  #zoom(value) {
+    const holder = this.#part('.pages');
+    if (value) holder.style.setProperty('--wide', `calc(var(--natural) * ${Number(value)})`);
+    else holder.style.removeProperty('--wide');
     this.#fit();
     this.#where();
   }
