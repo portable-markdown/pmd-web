@@ -70,9 +70,17 @@ describe('warnings', () => {
     expect(found.every(({ line }) => line === 8)).toBe(true);
   });
 
+  test('the first heading is of level 1', async () => {
+    const codes = async (lines) => warnings((await body(lines)).doc).map(({ code, line, message }) => [code, line, message]);
+    expect(await codes(['A paragraph.', '', '> ## Two, in a quote', '', '### Three'])).toEqual([['first-heading', 8, 'the first heading has level 2, not 1']]);
+    expect(await codes(['# One', '', '## Two'])).toEqual([]);
+    expect(await codes(['No heading at all.'])).toEqual([]);
+  });
+
   test('a heading may be any number of levels above the one before it, and one below', async () => {
     const { doc } = await body(['### Three', '', '# One', '', '### Three again', '', '#### Four', '', '> ###### Six, in a quote', '', '## Two']);
     expect(warnings(doc).map(({ code, message }) => [code, message])).toEqual([
+      ['first-heading', 'the first heading has level 3, not 1'],
       ['heading-gap', 'a heading of level 3 follows a heading of level 1'],
       ['heading-gap', 'a heading of level 6 follows a heading of level 4'],
     ]);
@@ -262,7 +270,7 @@ describe('the documents of the proposals', () => {
     '05-images': [2, []],
     '06-link-numbers': [2, ['empty-link']],
     '07-reading-view': [3, []],
-    '08-warnings': [1, ['no-title', 'no-lang', 'heading-gap', 'empty-link', 'empty-link', 'empty-link', 'heading-gap']],
+    '08-warnings': [1, ['no-title', 'no-lang', 'first-heading', 'heading-gap', 'empty-link', 'empty-link', 'empty-link', 'heading-gap']],
     '09-direction': [undefined, []],
     '09-direction-rtl': [undefined, []],
     '10-check-and-choice': [1, []],
