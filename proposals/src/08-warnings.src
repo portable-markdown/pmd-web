@@ -5,7 +5,7 @@ subject: A test document for warnings: issue 8 and pull request 12 of the specif
 %PMD:body
 ## Warnings for a valid file {#top}
 
-This document goes with the proposal to add four warnings ([issue 8](https://github.com/portable-markdown/spec/issues/8), [pull request 12](https://github.com/portable-markdown/spec/pull/12)). The file is valid, and it has seven warnings. Open the source pane of the viewer to see the list.
+This document goes with the proposal to add five warnings ([issue 8](https://github.com/portable-markdown/spec/issues/8), [pull request 12](https://github.com/portable-markdown/spec/pull/12)). The file is valid, and it has eight warnings. Open the source pane of the viewer to see the list.
 
 #### 1. No title and no language {#meta}
 
@@ -25,9 +25,9 @@ A link: [](https://example.org/one). A link: [ ](https://example.org/two). A lin
 
 These links have a name, and no warning: [![The logo of the example](asset:logo)](https://example.org/four) is named by the alternative text of its image, [`code`](https://example.org/five) by its code span, and [:page{of=top}](#top) by the page label that it shows.
 
-## 3. A heading that skips a level {#headings}
+## 3. Headings that start low or skip a level {#headings}
 
-The first heading of this document is of level 2. That has no warning: the first heading may have any level. The heading "1. No title and no language" is of level 4 after level 2, which is a `heading-gap`.
+The first heading of this document is of level 2, and not of level 1. That is a `first-heading` warning. The headings after it are compared with it as it is: the heading "1. No title and no language" is of level 4 after level 2, which is a `heading-gap`.
 
 ##### A heading of level 5
 
