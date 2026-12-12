@@ -1,0 +1,85 @@
+%PMD-0.1
+%PMD:meta
+title: The headers of a table cell
+subject: A test document for the headers of a cell: issue 11 and pull request 19 of the specification.
+date: 2026-12-11
+lang: en
+%PMD:body
+# The headers of a table cell {#top}
+
+This document goes with the proposal to say which header cells are the headers of a cell, and in which order ([issue 11](https://github.com/portable-markdown/spec/issues/11), [pull request 19](https://github.com/portable-markdown/spec/pull/19)). A program that reads a table aloud says the headers of a cell before the cell. Two programs then say the same words for the same file.
+
+The rule: the row headers of a cell come first, and then its column headers, each from the outside in. A cell of a header row that is in a header column is a column header only. A header with no text says nothing.
+
+Under each table is what a reader hears for some of its cells. In the reading view, go into a table with a screen reader and move from cell to cell.
+
+## 1. One header row {#simple}
+
+| Region | 2025 | 2026 |
+|:--|--:|--:|
+| North | 120 | 140 |
+| South | 80 | 95 |
+
+This table has no `table` directive, so it has no header column. The headers of `140` are "2026". `North` is a cell like any other.
+
+## 2. A header column {#column}
+
+::: table {header-columns=1}
+| Region | 2025 | 2026 |
+|:--|--:|--:|
+| North | 120 | 140 |
+| South | 80 | 95 |
+
+Sales by region, in thousands of euros.
+:::
+
+The headers of `140` are "North" and then "2026". The header of `North` is "Region". `Region` is a column header only: it is not a header of `2025` or `2026`.
+
+## 3. Joined header cells {#joined}
+
+::: table {#sales header-columns=1}
+| Region | 2025 | <   | 2026 | <   |
+| ^      | Net  | VAT | Net  | VAT |
+|:--|--:|--:|--:|--:|
+| North  | 120  | 26  | 140  | 31  |
+| South  | 80   | 18  | no figures | < |
+
+The example of joined cells in section 3.5 of the specification.
+:::
+
+- The headers of `31` are "North", "2026" and "VAT".
+- The headers of `no figures` are "South", "2026", "Net" and "VAT": it takes two columns, and "2026" is said once.
+- The header of the second `Net` is "2026".
+- `Region` is two rows tall. It is a header of `North` and `South`, and of no other cell.
+
+## 4. Two header columns and a row header of two rows {#two}
+
+::: table {header-columns=2}
+| Depot | Week | Sent | Received |
+|:--|:--|--:|--:|
+| Leeds | 47 | 6 | 6 |
+| ^ | 48 | 4 | 3 |
+| Bradford | 48 | 2 | 2 |
+
+Pallets sent from each depot and signed for on arrival.
+:::
+
+- The headers of `3` are "Leeds", "48" and "Received". `Leeds` takes two rows, and is a header in both.
+- The headers of the first `48` are "Leeds" and "Week": a row header is a header of the row headers after it.
+
+## 5. A header with no text {#empty}
+
+::: table {header-columns=1}
+|        | Open | Closed |
+|:--|--:|--:|
+| Issues | 12 | 40 |
+| Pull requests | 3 | 28 |
+:::
+
+The corner cell is empty, and says nothing. The header of `Issues` is none, and the headers of `12` are "Issues" and "Open".
+%PMD:style
+%FONTS r b m
+%INCLUDE base.css
+th, td { padding: 3pt 10pt; }
+%FONT-ASSETS r b m
+%PMD:end

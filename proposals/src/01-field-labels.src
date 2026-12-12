@@ -1,0 +1,82 @@
+%PMD-0.1
+%PMD:meta
+title: Form field labels
+subject: A test document for the label directive: issue 1 and pull request 14 of the specification.
+date: 2026-12-11
+lang: en
+%PMD:body
+# Form field labels {#top}
+
+This document goes with the proposal to give form fields a label ([issue 1](https://github.com/portable-markdown/spec/issues/1), [pull request 14](https://github.com/portable-markdown/spec/pull/14)). A `label` inline directive holds the text that tells a reader what to fill in, and `for` ties it to its field. A viewer names the control by that text, so a reader who cannot see the page hears the words that are printed beside the field.
+
+Every case below says what its control is called. Check it with a screen reader, or look at the name of the control in the accessibility tree of the browser.
+
+## 1. A label in another cell {#cells}
+
+| Question | Answer |
+|:--|:--|
+| :label[Full name]{for=full-name} | :field{name=full-name} |
+| :label[Email address]{for=email} | :field{name=email} |
+
+The two fields are called "Full name" and "Email address". Without the labels they would be called "full name" and "email", from their names in the file.
+
+## 2. A label after its box {#after}
+
+:check{name=newsletter} :label[Send me the newsletter]{for=newsletter}
+
+The box is called "Send me the newsletter".
+
+## 3. A group of choices {#group}
+
+### :label[How should we answer you?]{for=answer}
+
+:choice{name=answer value=email} :label[By email]{for=answer value=email}
+:choice{name=answer value=phone} :label[By telephone]{for=answer value=phone}
+:choice{name=answer value=post} :label[By post]{for=answer value=post}
+
+The group is called "How should we answer you?", and its choices are "By email", "By telephone" and "By post". The label of the group is a heading here: a label may stand wherever inlines may.
+
+## 4. A label far from its field {#far}
+
+A label is tied to its field by `for`, and not by its place. The label of the field at the end of this section is :label[Membership number]{for=member}, in the middle of this sentence.
+
+The field itself comes after this paragraph: :field{name=member}
+
+It is called "Membership number".
+
+## 5. A label with markup and an image {#markup}
+
+:label[Date of **arrival** (see the [calendar](https://example.org/calendar)) ![in the hall](asset:logo)]{for=arrival} :field{name=arrival}
+
+The text of a label is its characters without the markup, with an image as its alternative text. The field is called "Date of arrival (see the calendar) in the hall".
+
+## 6. A group that no element can hold {#loose}
+
+::: table {header-columns=1}
+| :label[Lunch]{for=lunch} | Choose one | Remark |
+|:--|:--|:--|
+| :label[Standard]{for=lunch value=standard} | :choice{name=lunch value=standard} | :field{name=remark} |
+| :label[Vegetarian]{for=lunch value=vegetarian} | :choice{name=lunch value=vegetarian} | |
+| No label for this one | :choice{name=lunch value=none} | |
+:::
+
+The remark field stands between the choices, so a viewer cannot put one element around the group. In the reading view each choice then says the label of the group as well: "Lunch Standard" and "Lunch Vegetarian". The third choice has no label of its own, and is called by its value: "Lunch none". The remark field has no label, and is called "remark".
+
+## 7. A field with no label {#none}
+
+Voucher code: :field{name=voucher-code}
+
+A field may have no label. This one is called "voucher code", from its name.
+%PMD:style
+%FONTS r b m
+%INCLUDE base.css
+%INCLUDE form.css
+td field { width: 16em; }
+img { height: 10pt; }
+%INCLUDE logo.asset
+%FONT-ASSETS r b m
+%PMD:form
+full-name: Ada Lovelace
+newsletter: yes
+answer: email
+%PMD:end
