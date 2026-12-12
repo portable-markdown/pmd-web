@@ -1,0 +1,57 @@
+%PMD-0.1
+%PMD:meta
+title: The boxes of a link
+subject: A test document for the number in link records: issue 6 and pull request 13 of the specification.
+date: 2026-12-11
+lang: en
+%PMD:body
+# The boxes of a link {#top}
+
+This document goes with the proposal to give each `link` record the number of its link in the body ([issue 6](https://github.com/portable-markdown/spec/issues/6), [pull request 13](https://github.com/portable-markdown/spec/pull/13)). The layout gives a link one box for each line that it is on. With the number, a viewer knows which boxes are one link, and finds the text of the link in the body.
+
+The module that this viewer runs on does not write the number yet. The viewer then works the number out: the boxes of a part of the body are those of its links, in order, and the words in the boxes of a link spell its text. With the number in the record, it needs none of that.
+
+## 1. A link on two lines {#two-lines}
+
+This paragraph is written so that the link in it does not fit on one line of the page. Here it is: [the long name of a place that is far away from the start of this document and takes two lines](#end). On the page it has two boxes. It is one link: the Tab key stops on it once, and a screen reader says its whole name once.
+
+## 2. Two links side by side that lead to one place {#same-target}
+
+[First](#end) [second](#end) and [third](#end) all lead to the end of the document. They are three links with three names, though their records name the same target and their boxes are next to each other.
+
+## 3. A link that is named by the body {#names}
+
+The address of [the project](https://github.com/portable-markdown/spec) is long. On the page the link is called "the project", as the body calls it, and not by its address.
+
+A link whose only content is an image is named by the alternative text of the image: [![The specification](asset:logo)](https://github.com/portable-markdown/spec).
+
+## 4. Links that are counted and have no box {#no-box}
+
+A link with no content has no box on the page, and it still has a number. There is one between these brackets: ([](#top)). The links after it keep their numbers, so [this one](#top) is found again. The viewer warns about the link with no content, because nothing names it.
+
+## 5. Page references {#references}
+
+A page reference is a link as well. The first section is on page :page{of=two-lines}, and the end of the document is on page :page{of=end}.
+
+## 6. Links in a heading, a list and a table {#places}
+
+### A heading with [a link](#top) in it
+
+- An item with [a link to the first section](#two-lines).
+- An item with *[an emphasised link](#same-target)*.
+
+| Where | Link |
+|:--|:--|
+| In a cell | [To the top](#top) |
+| In another row | [To the end](#end) |
+
+## The end {#end}
+
+Every link of this document that leads to "the end" comes here.
+%PMD:style
+%FONTS r i b m
+%INCLUDE base.css
+img { height: 10pt; }
+%INCLUDE logo.asset
+%FONT-ASSETS r i b m
+%PMD:end

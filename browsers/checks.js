@@ -120,6 +120,36 @@ export async function checks() {
     same(line.lineHeight, line.fontSize, 'the height of a line of the text layer');
   });
 
+  await step('the pages can be made larger than their pane', async () => {
+    const zoom = one('.zoom');
+    const pages = one('.pages');
+    const wide = () => one('.sheet').getBoundingClientRect().width;
+    const choose = async (value) => {
+      zoom.value = value;
+      zoom.dispatchEvent(new Event('change', { bubbles: true }));
+      await wait(300);
+    };
+    const fitted = wide();
+    expect(fitted <= pages.clientWidth, 'a page is wider than its pane before it is made larger');
+    same([...zoom.options].at(-1).textContent, '400%', 'the largest size');
+    await choose('1');
+    const paper = wide();
+    // A point of the page is 1/72 of an inch, and a pixel of CSS 1/96.
+    expect(Math.abs(paper - (view.info.width * 96) / 72) < 1, `a page is ${paper} wide at 100%, and its paper ${view.info.width} points`);
+    await choose('4');
+    expect(Math.abs(wide() - 4 * paper) < 1, `a page is ${wide()} wide at 400%, not 4 times ${paper}`);
+    expect(pages.scrollWidth > pages.clientWidth, 'the pane does not scroll to the side');
+    const { width, height } = one('.sheet').getBoundingClientRect();
+    expect(Math.abs(width / height - view.info.width / view.info.height) < 0.002, 'a larger sheet has another shape');
+    const line = one('.layer .line').getBoundingClientRect();
+    expect(line.height > 0 && line.left >= one('.sheet').getBoundingClientRect().left, 'the text does not lie on the larger page');
+    await choose('');
+    same(wide(), fitted, 'the width of a page that fits again');
+    pages.scrollTop = 0;
+    pages.scrollLeft = 0;
+    await wait(200);
+  });
+
   await step('the text to edit lies on its coloured copy', () => {
     const area = one('textarea');
     same(area.scrollHeight, area.clientHeight, 'the height of the text');
@@ -220,10 +250,66 @@ export async function checks() {
     expect(!one('.save').hidden, 'the changed file cannot be downloaded');
   });
 
+  await step('the reading view has the text, and its fields fill in the form', async () => {
+    const reading = one('.reading');
+    expect(reading.hidden || getComputedStyle(reading).display === 'none', 'the reading view is open before it is asked for');
+    one('[data-pane="reading"]').click();
+    await wait(300);
+    same(one('[data-pane="reading"]').getAttribute('aria-pressed'), 'true', 'the state of the button');
+    const text = one('.reading .scroll');
+    expect(text.querySelector('h1')?.textContent.length > 0, 'the reading view has no heading of level 1');
+    same(text.querySelectorAll('[role="doc-pagebreak"]').length, view.info.pages, 'the number of page starts');
+    same(text.querySelectorAll('input').length, all('.fields input').length, 'the number of fields');
+    expect(text.scrollWidth <= text.clientWidth, 'the text is wider than its pane');
+
+    const name = text.querySelector('input[type="text"]');
+    name.focus();
+    name.value = 'Grace Hopper';
+    name.dispatchEvent(new InputEvent('input', { bubbles: true }));
+    await next('pmd-edit');
+    expect(view.source.includes('full-name: Grace Hopper'), 'the form section does not have the value');
+    same(all('.fields input')[0].value, 'Grace Hopper', 'the field on the page');
+    expect(root.activeElement === name && name.isConnected, 'the field of the reading view lost the cursor');
+  });
+
+  await step('the reading view looks as the reader chooses', async () => {
+    const size = () => parseFloat(getComputedStyle(one('.reading .scroll p')).fontSize);
+    const before = size();
+    const choice = one('[data-look="size"]');
+    choice.value = '2';
+    choice.dispatchEvent(new Event('change', { bubbles: true }));
+    expect(Math.abs(size() - 2 * before) < 0.5, `the text is ${size()}px high, not twice ${before}px`);
+    const colours = one('[data-look="colours"]');
+    colours.value = 'dark';
+    colours.dispatchEvent(new Event('change', { bubbles: true }));
+    const [red, green, blue] = getComputedStyle(one('.reading')).backgroundColor.match(/\d+/g).map(Number);
+    expect(red + green + blue < 150, 'the dark colours are not dark');
+    same(JSON.parse(localStorage.getItem('pmd-view-reading')).size, '2', 'the size that is kept');
+    one('.reading .reset').click();
+    same(size(), before, 'the size after a reset');
+    one('[data-pane="reading"]').click();
+    await wait(300);
+  });
+
   await step('a file that is not valid has no pages', async () => {
     await view.load('%PMD-0.1\n%PMD:body\nText.\n', 'bad.pmd');
     same(state(), 'Not valid PMD', 'the state');
     expect(one('.note')?.textContent.includes('Line 3'), 'the problem names no line');
+  });
+
+  await step('a text that cannot be laid out can still be read', async () => {
+    // Hebrew, which the implementation does not lay out yet.
+    await view.load('%PMD-0.1\n%PMD:meta\ntitle: A greeting\nlang: he\ndir: rtl\n%PMD:body\n\u05e9\u05dc\u05d5\u05dd \u05e2\u05d5\u05dc\u05dd.\n%PMD:end\n', 'greeting.pmd');
+    same(state(), 'Not valid PMD', 'the state');
+    const read = all('.pages button').find((button) => button.textContent === 'Read its text');
+    expect(read, 'nothing opens the reading view');
+    read.click();
+    await wait(300);
+    const text = one('.reading .scroll article');
+    same(text.querySelector('p')?.textContent, '\u05e9\u05dc\u05d5\u05dd \u05e2\u05d5\u05dc\u05dd.', 'the text in the reading view');
+    same(`${text.lang} ${text.dir}`, 'he rtl', 'the language and the direction');
+    one('[data-pane="reading"]').click();
+    await wait(300);
   });
 
   await step('no script failed', async () => {
