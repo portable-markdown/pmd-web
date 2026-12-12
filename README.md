@@ -8,6 +8,7 @@ A viewer for [Portable Markdown](https://github.com/portable-markdown/spec) file
 | `pmd.js` | Opens a file with the module and gives its pages as SVG, its text, its fonts and its PDF. It also fills in a form field and works the tables out again. |
 | `pmd-view.js` | The `<pmd-view>` element, which shows a file on a page: `<pmd-view src="report.pmd"></pmd-view>`. With `editable`, a reader can change the text and the pages follow. A form is filled in on its pages, and a table whose numbers no longer agree with its formulas is worked out again at a click. |
 | `index.html` | A bare page that shows the samples of the specification in the viewer. |
+| `proposals/` | A [test document](proposals/README.md) for each accessibility proposal for the specification. |
 
 ## The implementation
 
