@@ -20,7 +20,7 @@ The `Reading` button shows the body as one column of text beside the pages, or i
 
 The `Size of the pages` control makes the pages larger than the pane, up to 400%.
 
-The `warnings` property of the element lists what a valid file does not give to some readers, such as no title, no language, a heading that skips a level or a link with no name. Each is `{ code, line, message }`. The viewer shows the list when the source is open.
+The `warnings` property of the element lists what a valid file does not give to some readers, such as no title, no language, a first heading that is not of level 1, a heading that skips a level or a link with no name. Each is `{ code, line, message }`. The viewer shows the list when the source is open.
 
 ## The implementation
 
