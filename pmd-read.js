@@ -125,6 +125,7 @@ function* each(inlines) {
  * - `no-lang`: the meta section has no `lang`.
  * - `empty-link`: a link has nothing that names it.
  * - `heading-gap`: a heading is more than one level below the one before it.
+ * - `first-heading`: the first heading is not of level 1.
  */
 export function warnings(doc, meta = 1) {
   const out = [];
@@ -145,7 +146,9 @@ export function warnings(doc, meta = 1) {
   let before = null;
   for (const { block } of runs(doc.body)) {
     if (block.type !== 'heading') continue;
-    if (before !== null && block.level > before + 1) {
+    if (before === null && block.level !== 1) {
+      out.push({ code: 'first-heading', line: block.line, message: `the first heading has level ${block.level}, not 1` });
+    } else if (before !== null && block.level > before + 1) {
       const message = `a heading of level ${block.level} follows a heading of level ${before}`;
       out.push({ code: 'heading-gap', line: block.line, message });
     }
