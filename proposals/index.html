@@ -1,0 +1,214 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Test documents for the accessibility proposals</title>
+<style>
+html, body { height: 100%; }
+body { margin: 0; display: flex; flex-direction: column; font: 16px/1.5 system-ui, sans-serif; color: #1b1b1b; background: #fff; }
+header { padding: 0.75rem 1rem 0.5rem; }
+h1 { margin: 0 0 0.25rem; font-size: 1.3rem; line-height: 1.25; }
+h2 { margin: 0; font-size: 1.05rem; }
+p { margin: 0 0 0.5rem; max-width: 60em; }
+a { color: #0b4f9e; }
+.pick { display: flex; flex-wrap: wrap; align-items: center; gap: 0.5rem 1rem; }
+.pick select { font: inherit; max-width: 100%; padding: 0.2rem 0.4rem; }
+.about { padding: 0 1rem 0.75rem; }
+.about summary { cursor: pointer; font-weight: 600; }
+.about ul { margin: 0.4rem 0 0; padding-left: 1.2rem; max-width: 60em; }
+.about li { margin-bottom: 0.25rem; }
+:focus-visible { outline: 3px solid #0b4f9e; outline-offset: 2px; }
+pmd-view { display: block; flex: 1; min-height: 32rem; }
+</style>
+</head>
+<body>
+<!-- The documents that go with the proposals for the specification, each in the viewer. -->
+<header>
+  <h1>Test documents for the accessibility proposals</h1>
+  <p>Each document goes with one proposal for the <a href="https://github.com/portable-markdown/spec">specification</a>, and shows what the viewer does with it. Every document is valid PMD 0.1 as it is today, except the two for direction, which the reference implementation cannot lay out yet.</p>
+  <div class="pick">
+    <label for="document">Document</label>
+    <select id="document"></select>
+    <span id="links"></span>
+  </div>
+</header>
+<details class="about" open>
+  <summary>What to check</summary>
+  <ul id="checks"></ul>
+</details>
+<pmd-view panes="reading pages" editable></pmd-view>
+<script type="module">
+import '../pmd-view.js';
+
+const spec = 'https://github.com/portable-markdown/spec';
+const documents = [
+  {
+    file: '01-field-labels',
+    title: '1. Form field labels',
+    issue: 1,
+    pull: 14,
+    checks: [
+      'Each control is named by the text of its label, in the reading view and on the pages. Each case in the document says the name to expect.',
+      'In the reading view, a click on a label puts the cursor in its field.',
+      'The choices of section 3 are one group with the name "How should we answer you?".',
+      'Fill in a field in one pane. The other pane and the form section of the source follow.',
+    ],
+  },
+  {
+    file: '02-words-and-text',
+    title: '2. The words of a page and the text of the body',
+    issue: 2,
+    pull: 21,
+    checks: [
+      'Select text on a page and copy it. The spaces are those of the body: there is none inside "unbelievable", and none before a hyphen at the end of a line.',
+      'In the reading view, the start of page 5 is shown inside the long paragraph, before the first word that is on that page.',
+      'The value of the form field is said once, by the control.',
+    ],
+  },
+  {
+    file: '03-structure',
+    title: '3. What a viewer gives a reader who cannot see the pages',
+    issue: 3,
+    pull: 16,
+    checks: [
+      'With a screen reader, go through the pages by heading: each heading has its level. Then do the same in the reading view, where lists, the table, the quote and the figure have their roles too.',
+      'The header row that is painted again on page 3, and the page numbers in the margins, are not read aloud.',
+      'The French words are said in French.',
+      'The comments come after the paragraph that they are about, and the comment about the whole document comes last.',
+    ],
+  },
+  {
+    file: '04-directive-meaning',
+    title: '4. What a figure, a note, a table of contents and a mark are',
+    issue: 4,
+    pull: 15,
+    checks: [
+      'In the reading view, the table of contents is a navigation landmark with the name "Contents".',
+      'Figures 1, 2 and 4 have a caption. The third figure has none.',
+      'The note has the role of a note. The directive named "warning" is a group with no role.',
+      'The highlighted passage is marked text.',
+    ],
+  },
+  {
+    file: '05-images',
+    title: '5. Alternative text and still images',
+    issue: 5,
+    pull: 17,
+    checks: [
+      'Nothing on a page or in the reading view moves: the animated PNG shows its green disc, and the three bars of the SVG image stay as they are.',
+      'A screen reader passes over the two images of section 2.',
+      'The alternative text of section 3 has no markup in it.',
+    ],
+  },
+  {
+    file: '06-link-numbers',
+    title: '6. The boxes of a link',
+    issue: 6,
+    pull: 13,
+    checks: [
+      'On the page, press Tab through the links. The link on two lines is one stop, and a screen reader says its whole name once.',
+      'Each link on a page is named by its text in the body, and not by its address.',
+      'The three links of section 2 are three links.',
+      'With the source pane open, the viewer warns about the link with no content.',
+    ],
+  },
+  {
+    file: '07-reading-view',
+    title: '7. A reading view beside the pages',
+    issue: 7,
+    pull: 18,
+    checks: [
+      'Close the pages and make the window narrow, or zoom the browser to 400%. The text stays in one column.',
+      'Open "How the text looks" and change the font, the text size, the spacing, the width of the column and the colours. The choices are kept for the next visit.',
+      'The starts of the pages have the labels "i", "1" and "2", and the start of page 2 is inside the long paragraph.',
+      'In a narrow window, the wide table scrolls by itself, and the Tab key reaches it.',
+    ],
+  },
+  {
+    file: '08-warnings',
+    title: '8. Warnings for a valid file',
+    issue: 8,
+    pull: 12,
+    checks: [
+      'Open the source pane. The viewer lists seven warnings: no title, no language, two headings that skip a level and three links with no name.',
+      'The file is valid: it has its pages, and its PDF can be downloaded.',
+      'In the reading view, a link with no name is named by its address, so that it can still be told from the others.',
+    ],
+  },
+  {
+    file: '09-direction',
+    title: '9. The direction of text: passages',
+    issue: 9,
+    pull: 20,
+    checks: [
+      'The file has no pages, because the reference implementation does not lay out right-to-left text yet. The reading view shows it.',
+      'The Hebrew note starts at the right, and its bar is on the right.',
+      'In section 2, "5 stars" stays after the Hebrew words.',
+      'The code block in the Hebrew note reads from left to right.',
+    ],
+  },
+  {
+    file: '09-direction-rtl',
+    title: '9. The direction of text: a whole body',
+    issue: 9,
+    pull: 20,
+    checks: [
+      'The whole body reads from right to left: the headings start at the right, and the numbers of the list are on the right.',
+      'In the table, the first column is on the right.',
+      'The notes in English read from left to right, and a screen reader says them in English.',
+    ],
+  },
+  {
+    file: '10-check-and-choice',
+    title: '10. A box to tick and one choice of several',
+    issue: 10,
+    pull: null,
+    checks: [
+      'On the page, the six squares look the same.',
+      'In the reading view, the first three are boxes to tick and the last three are the round buttons of one group.',
+      'A screen reader tells the two kinds apart in both panes.',
+    ],
+  },
+  {
+    file: '11-table-headers',
+    title: '11. The headers of a table cell',
+    issue: 11,
+    pull: 19,
+    checks: [
+      'In the reading view, go into each table with a screen reader and move from cell to cell. Under each table is what to expect.',
+      'In section 3, the headers of the cell "31" are "North", "2026" and "VAT".',
+      'In section 1, which has no table directive, "North" is a cell like any other.',
+    ],
+  },
+];
+
+const view = document.querySelector('pmd-view');
+const select = document.querySelector('#document');
+select.append(...documents.map(({ file, title }) => new Option(title, file)));
+
+/** Shows a document, and what there is to check in it. */
+function show(file) {
+  const found = documents.find((entry) => entry.file === file) ?? documents[0];
+  select.value = found.file;
+  const link = (text, href) => Object.assign(document.createElement('a'), { textContent: text, href });
+  const links = [link(`Issue ${found.issue}`, `${spec}/issues/${found.issue}`)];
+  if (found.pull) links.push(', ', link(`pull request ${found.pull}`, `${spec}/pull/${found.pull}`));
+  links.push(', ', link('the file', `${found.file}.pmd`));
+  document.querySelector('#links').replaceChildren(...links);
+  const items = found.checks.map((text) => Object.assign(document.createElement('li'), { textContent: text }));
+  document.querySelector('#checks').replaceChildren(...items);
+  // Without the attribute, a document that is chosen again is fetched again.
+  view.removeAttribute('src');
+  view.setAttribute('src', `${found.file}.pmd`);
+}
+
+select.addEventListener('change', () => {
+  history.replaceState(null, '', `#${select.value}`);
+  show(select.value);
+});
+addEventListener('hashchange', () => show(location.hash.slice(1)));
+show(location.hash.slice(1));
+</script>
+</body>
+</html>

@@ -76,6 +76,29 @@ export function stillSvg(svg) {
   return close < 0 ? still : `${still.slice(0, close)}${CALM}${still.slice(close)}`;
 }
 
+const UNITS = { px: 1, pt: 96 / 72, in: 96, mm: 96 / 25.4, cm: 96 / 2.54 };
+
+/**
+ * How wide and how high an SVG image is, in `px`, as layout takes it: from
+ * the `width` and `height` of its root element if both are lengths, and
+ * otherwise from its `viewBox`. Gives null for an image with neither.
+ * @param {string} svg
+ * @returns {[number, number] | null}
+ */
+export function svgSize(svg) {
+  const root = svg.match(/<svg\b(?:"[^"]*"|'[^']*'|[^>"'])*>/)?.[0];
+  if (!root) return null;
+  const said = (name) => root.match(new RegExp(`\\s${name}\\s*=\\s*["']([^"']*)["']`))?.[1];
+  const length = (value) => {
+    const found = value?.trim().match(/^(\d*\.?\d+)(px|pt|in|mm|cm)?$/);
+    return found ? Number(found[1]) * UNITS[found[2] ?? 'px'] : null;
+  };
+  const [width, height] = [length(said('width')), length(said('height'))];
+  if (width && height) return [width, height];
+  const box = said('viewBox')?.trim().split(/[\s,]+/).map(Number);
+  return box?.length === 4 && box[2] > 0 && box[3] > 0 ? [box[2], box[3]] : null;
+}
+
 /** An asset as a still picture: `bytes` of the media type `type`. */
 export function still(type, bytes) {
   if (type === 'image/png') return stillPng(bytes);

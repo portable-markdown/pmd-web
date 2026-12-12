@@ -250,10 +250,66 @@ export async function checks() {
     expect(!one('.save').hidden, 'the changed file cannot be downloaded');
   });
 
+  await step('the reading view has the text, and its fields fill in the form', async () => {
+    const reading = one('.reading');
+    expect(reading.hidden || getComputedStyle(reading).display === 'none', 'the reading view is open before it is asked for');
+    one('[data-pane="reading"]').click();
+    await wait(300);
+    same(one('[data-pane="reading"]').getAttribute('aria-pressed'), 'true', 'the state of the button');
+    const text = one('.reading .scroll');
+    expect(text.querySelector('h1')?.textContent.length > 0, 'the reading view has no heading of level 1');
+    same(text.querySelectorAll('[role="doc-pagebreak"]').length, view.info.pages, 'the number of page starts');
+    same(text.querySelectorAll('input').length, all('.fields input').length, 'the number of fields');
+    expect(text.scrollWidth <= text.clientWidth, 'the text is wider than its pane');
+
+    const name = text.querySelector('input[type="text"]');
+    name.focus();
+    name.value = 'Grace Hopper';
+    name.dispatchEvent(new InputEvent('input', { bubbles: true }));
+    await next('pmd-edit');
+    expect(view.source.includes('full-name: Grace Hopper'), 'the form section does not have the value');
+    same(all('.fields input')[0].value, 'Grace Hopper', 'the field on the page');
+    expect(root.activeElement === name && name.isConnected, 'the field of the reading view lost the cursor');
+  });
+
+  await step('the reading view looks as the reader chooses', async () => {
+    const size = () => parseFloat(getComputedStyle(one('.reading .scroll p')).fontSize);
+    const before = size();
+    const choice = one('[data-look="size"]');
+    choice.value = '2';
+    choice.dispatchEvent(new Event('change', { bubbles: true }));
+    expect(Math.abs(size() - 2 * before) < 0.5, `the text is ${size()}px high, not twice ${before}px`);
+    const colours = one('[data-look="colours"]');
+    colours.value = 'dark';
+    colours.dispatchEvent(new Event('change', { bubbles: true }));
+    const [red, green, blue] = getComputedStyle(one('.reading')).backgroundColor.match(/\d+/g).map(Number);
+    expect(red + green + blue < 150, 'the dark colours are not dark');
+    same(JSON.parse(localStorage.getItem('pmd-view-reading')).size, '2', 'the size that is kept');
+    one('.reading .reset').click();
+    same(size(), before, 'the size after a reset');
+    one('[data-pane="reading"]').click();
+    await wait(300);
+  });
+
   await step('a file that is not valid has no pages', async () => {
     await view.load('%PMD-0.1\n%PMD:body\nText.\n', 'bad.pmd');
     same(state(), 'Not valid PMD', 'the state');
     expect(one('.note')?.textContent.includes('Line 3'), 'the problem names no line');
+  });
+
+  await step('a text that cannot be laid out can still be read', async () => {
+    // Hebrew, which the implementation does not lay out yet.
+    await view.load('%PMD-0.1\n%PMD:meta\ntitle: A greeting\nlang: he\ndir: rtl\n%PMD:body\n\u05e9\u05dc\u05d5\u05dd \u05e2\u05d5\u05dc\u05dd.\n%PMD:end\n', 'greeting.pmd');
+    same(state(), 'Not valid PMD', 'the state');
+    const read = all('.pages button').find((button) => button.textContent === 'Read its text');
+    expect(read, 'nothing opens the reading view');
+    read.click();
+    await wait(300);
+    const text = one('.reading .scroll article');
+    same(text.querySelector('p')?.textContent, '\u05e9\u05dc\u05d5\u05dd \u05e2\u05d5\u05dc\u05dd.', 'the text in the reading view');
+    same(`${text.lang} ${text.dir}`, 'he rtl', 'the language and the direction');
+    one('[data-pane="reading"]').click();
+    await wait(300);
   });
 
   await step('no script failed', async () => {

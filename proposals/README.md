@@ -1,8 +1,8 @@
 # Test documents for the accessibility proposals
 
-Each document here goes with one accessibility proposal for the [specification](https://github.com/portable-markdown/spec), and holds the cases of that proposal, so that a viewer or another implementation can be tried on them.
+Each document here goes with one proposal for the [specification](https://github.com/portable-markdown/spec), and shows what the viewer of this repository does with it. `index.html` shows them in the viewer, with what to check in each: run `bun run serve` and open `/proposals/`.
 
-Every document is valid PMD 0.1 as the reference implementation reads it today, with two exceptions. The two documents for direction have Hebrew and Arabic text, which the implementation does not lay out yet. They have no pages yet.
+Every document is valid PMD 0.1 as the reference implementation reads it today, with two exceptions. The two documents for direction have Hebrew and Arabic text, which the implementation does not lay out yet. They have no pages, and the viewer shows their text in its reading view.
 
 | Document | Proposal | What it shows |
 |:--|:--|:--|
@@ -20,6 +20,29 @@ Every document is valid PMD 0.1 as the reference implementation reads it today, 
 | `11-table-headers` | [Issue 11](https://github.com/portable-markdown/spec/issues/11), [pull request 19](https://github.com/portable-markdown/spec/pull/19) | Tables with one header row, with a header column, with joined header cells, with two header columns, and with a header that has no text. Under each table is what a reader hears in a cell. |
 
 A document says in its own text what to look for, case by case, so it can be read without this page.
+
+## What the viewer does for each proposal
+
+The viewer does what the proposals ask of a viewer, with files as they are today. Where a proposal adds something to the format, the viewer reads it if a file has it, and works it out from the body if not.
+
+- **Labels (1).** A control on a page and in the reading view is named by the text of its label. The choices of a group are in one element that the label of the group names.
+- **Words and text (2).** The viewer counts the words of each block off against the text of the body. So the text layer of a page has the spaces of the body, and the viewer knows the word at which a page starts.
+- **Structure (3).** In the text layer of a page, the lines of a block are together and in the order of the body, a heading has its level, a passage in another language says so, and text that is of no block is hidden from a program that reads aloud. The reading view has the whole structure: lists, tables, quotes, figures and notes.
+- **Directives (4).** A figure has its caption, a note is a note, a table of contents is a landmark, and a highlighted passage is marked text.
+- **Images (5).** An image has its alternative text without markup, and an image with none is decoration. An image is one still picture, on a page and in the reading view.
+- **Links (6).** The boxes of one link are one link, which a reader reaches once and which is named by its text in the body.
+- **Reading view (7).** The `Reading` button shows the body as one column of text. The reader chooses its font, its size, its spacing, its width and its colours, and the viewer keeps the choices.
+- **Warnings (8).** With the source open, the viewer lists what a valid file does not give to some readers. The `warnings` property of the element has the same list.
+- **Direction (9).** The reading view reads the `dir` key of the meta section and the `dir` attribute, and code always reads from left to right.
+- **Boxes and choices (10).** A box to tick is a checkbox and a choice is a radio button, though their pictures are the same.
+- **Table headers (11).** In the reading view, a cell names its header cells: those of its row first, then those of its column.
+
+## What it does not do
+
+- On a page, the fields of a form come after the text of the page, and a table has no rows and cells. The reading view has both in their places.
+- An SVG image is made still by taking out the elements and rules that are known to move it. This is not a proof that nothing moves.
+- The words that the viewer itself says, such as "Page 3" and "Comment by", are English.
+- Nobody has gone through these documents with a screen reader yet. The checks in `pmd-read.test.js` and in `browsers/checks.js` say what the viewer gives to one, and not what one makes of it.
 
 ## Building the documents
 

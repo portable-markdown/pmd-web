@@ -5,7 +5,7 @@
 
 import { beforeAll, describe, expect, test } from 'bun:test';
 import { compile, open } from './pmd.js';
-import { stillPage, stillPng, stillSvg } from './pmd-still.js';
+import { stillPage, stillPng, stillSvg, svgSize } from './pmd-still.js';
 
 const here = import.meta.dir;
 let module;
@@ -48,6 +48,12 @@ describe('an image', () => {
     const plain = '<svg viewBox="0 0 1 1"><rect width="1" height="1"/></svg>';
     expect(stillSvg(plain)).toBe(plain);
   });
+
+  test('an SVG image is as large as its root element says', () => {
+    expect(svgSize('<svg width="2in" height="24pt" viewBox="0 0 5 5">')).toEqual([192, 32]);
+    expect(svgSize('<svg stroke-width="3" viewBox="0 0 130 60">')).toEqual([130, 60]);
+    expect(svgSize('<svg width="100%" height="50">')).toBeNull();
+  });
 });
 
 describe('a page', () => {
@@ -63,5 +69,17 @@ describe('a page', () => {
 
   test('a page with no image that moves is given back as it is', async () => {
     for (const page of await pages('pmd-rs/spec/samples/report.pmd')) expect(stillPage(page)).toBe(page);
+  });
+
+  test('the animated images of the test document are still on its pages', async () => {
+    const drawn = await pages('proposals/05-images.pmd');
+    const moves = (page) => images(page).some((image) => /acTL|fdAT|<animate|<script/.test(image));
+    expect(drawn.some(moves)).toBe(true);
+    for (const page of drawn) {
+      const calm = stillPage(page);
+      expect(moves(calm)).toBe(false);
+      expect(images(calm).length).toBe(images(page).length);
+      expect(calm.replace(/data:[^"]+/g, '')).toBe(page.replace(/data:[^"]+/g, ''));
+    }
   });
 });

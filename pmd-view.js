@@ -1,11 +1,13 @@
-// <pmd-view>: shows a PMD file on a web page, as its pages and as its text.
+// <pmd-view>: shows a PMD file on a web page, as its pages, as text to read
+// and as the text of the file.
 //
 //   <script type="module" src="pmd-view.js"></script>
 //   <pmd-view src="report.pmd"></pmd-view>
 //
 // Attributes:
 //   src       where the file is. Or call `load(text, name)` with its text.
-//   panes     what is shown: "pages" (the default), "source", or "source pages".
+//   panes     what is shown: "pages" (the default), "reading" and "source",
+//             one of them or several, as in "source pages".
 //   editable  the text of the file can be changed, and the pages follow it.
 //
 // The pages are as wide as their pane at most. The control for their size
@@ -24,13 +26,54 @@
 // <img>, so nothing in a file runs as part of the page that shows it. Over
 // the picture is the text of the page, set in the fonts of the file but not
 // painted, so that it can be selected, searched and read aloud, and the
-// links of the page. An image in a page is one still picture, though its
-// asset is an animation: see `pmd-still.js`.
+// links of the page. That text is in the order of the body, with the
+// headings as headings and with each link and form field named as the body
+// names it: see `pmd-read.js`. An image in a page is one still picture,
+// though its asset is an animation: see `pmd-still.js`.
+//
+// The reading pane shows the body in one column, as wide as the pane, in
+// the text size, the spacing and the colours that the reader chooses. It is
+// made of the elements that a web page has for such text, so a program that
+// reads the screen aloud gives its structure. It shows where each page
+// starts, and a file with no pages can still be read there. The reader
+// chooses its font, its text size, how far apart its lines, letters and
+// words are, how wide its column is and its colours, and the browser keeps
+// the choice.
+//
+// `warnings` is what a valid file lacks for some readers, such as a title.
 
 import { open } from './pmd.js';
-import { stillPage } from './pmd-still.js';
+import { read, safe } from './pmd-read.js';
+import { still, stillPage, svgSize } from './pmd-still.js';
 
 let serial = 0;
+
+/** How the reading pane looks until the reader chooses otherwise. */
+const LOOK = {
+  font: 'sans',
+  size: '1',
+  lines: '1.5',
+  letters: '0',
+  measure: '42em',
+  align: 'start',
+  colours: 'system',
+  text: '#1b1b1b',
+  paper: '#ffffff',
+  marks: true,
+  notes: true,
+  about: true,
+};
+const FONTS = {
+  sans: 'ui-sans-serif, system-ui, sans-serif',
+  serif: 'ui-serif, Georgia, "Times New Roman", serif',
+  // Faces with open, distinct letters, where the reader has one of them.
+  wide: '"Atkinson Hyperlegible Next", "Atkinson Hyperlegible", Lexend, OpenDyslexic, Verdana, sans-serif',
+  mono: 'ui-monospace, "SF Mono", Menlo, Consolas, monospace',
+};
+/** How far apart paragraphs are, for each distance between lines. */
+const GAPS = { 1.3: '0.8em', 1.5: '1em', 1.8: '1.5em', 2.2: '2em' };
+/** Where a browser keeps the choices of the reader, for every viewer of a site. */
+const KEPT = 'pmd-view-reading';
 
 const css = `
 :host {
@@ -79,8 +122,12 @@ button:disabled { opacity: 0.45; cursor: default; }
   grid-template-rows: minmax(0, 1fr);
 }
 .panes.both { grid-template-columns: minmax(0, 2fr) minmax(0, 3fr); }
+.panes.both.even { grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); }
+.panes.three { grid-template-columns: minmax(0, 2fr) minmax(0, 3fr) minmax(0, 3fr); }
 @container (max-width: 720px) {
   .panes.both { grid-template-columns: minmax(0, 1fr); grid-template-rows: minmax(0, 2fr) minmax(0, 3fr); }
+  .panes.both.even { grid-template-columns: minmax(0, 1fr); grid-template-rows: minmax(0, 1fr) minmax(0, 1fr); }
+  .panes.three { grid-template-columns: minmax(0, 1fr); grid-template-rows: repeat(3, minmax(0, 1fr)); }
 }
 .source {
   display: flex;
@@ -158,7 +205,11 @@ button:disabled { opacity: 0.45; cursor: default; }
   background: #b3261e;
   color: #fff;
 }
-.fault.sums { background: var(--mark); color: var(--ink); }
+.fault.sums, .warn { background: var(--mark); color: var(--ink); }
+.warn { padding: 0.4rem 0.75rem; }
+.warn summary { cursor: pointer; }
+.warn ul { margin: 0.3rem 0 0; padding-left: 1.1rem; }
+.warn code { font: 13px ui-monospace, "SF Mono", Menlo, Consolas, monospace; }
 .fault.sums button { background: var(--ink); border-color: var(--ink); color: #fff; }
 .fault div { flex: 1 1 24rem; }
 .fault p, .fault ul { margin: 0; }
@@ -221,7 +272,9 @@ button:disabled { opacity: 0.45; cursor: default; }
 .fields input[type="text"]:focus { background: #fff; color: var(--ink); }
 .fields input:focus-visible { outline: 1.5px solid var(--field); outline-offset: 1px; }
 .fields input:not([type="text"]) { cursor: pointer; }
-.layer a { position: absolute; border-radius: 2px; }
+.layer a { border-radius: 2px; color: inherit; text-decoration: none; }
+.layer a.box { position: absolute; }
+.layer a:focus-visible { outline: 2px solid var(--field); outline-offset: 1px; }
 .layer a:hover { background: rgb(255 229 107 / 0.35); }
 .note {
   align-self: stretch;
@@ -234,10 +287,142 @@ button:disabled { opacity: 0.45; cursor: default; }
 .note ol { margin: 0; padding-left: 1.25rem; }
 .note li { margin-bottom: 0.4rem; }
 .note code { font: 13px ui-monospace, "SF Mono", Menlo, Consolas, monospace; color: #b3261e; }
+
+/* The reading pane. Its look is the one that the reader chooses. */
+.reading {
+  --paper: #fff;
+  --text: #1b1b1b;
+  --link: #0b4f9e;
+  --soft: #595959;
+  --rule: #8a8a8a;
+  --tint: #f0f3f7;
+  --light: #ffe56b;
+  display: flex;
+  flex-direction: column;
+  min-height: 0;
+  background: var(--paper);
+  color: var(--text);
+  color-scheme: light;
+  border-top: 1px solid rgb(255 255 255 / 0.18);
+}
+.reading.sepia { --paper: #f6f0e0; --text: #2b2416; --link: #0a4a94; --soft: #574d3c; --rule: #8a7d62; --tint: #ebe2cb; }
+.reading.grey {
+  --paper: #3b3f45; --text: #f0f0f0; --link: #b8d6ff; --soft: #d6d6d6; --rule: #a9afb8; --tint: #474c53; --light: #6a5800;
+  color-scheme: dark;
+}
+.reading.dark {
+  --paper: #16181b; --text: #e9e9e9; --link: #9cc7ff; --soft: #b4b4b4; --rule: #7d838c; --tint: #24282e; --light: #6a5800;
+  color-scheme: dark;
+}
+.reading.black {
+  --paper: #000; --text: #fff; --link: #ffe56b; --soft: #fff; --rule: #fff; --tint: #1c1c1c; --light: #5c4d00;
+  color-scheme: dark;
+}
+@media (prefers-color-scheme: dark) {
+  .reading.system {
+    --paper: #16181b; --text: #e9e9e9; --link: #9cc7ff; --soft: #b4b4b4; --rule: #7d838c; --tint: #24282e; --light: #6a5800;
+    color-scheme: dark;
+  }
+}
+/* The reader's own two colours: every other colour is made of them. */
+.reading.own {
+  --paper: var(--own-paper);
+  --text: var(--own-text);
+  --link: var(--own-text);
+  --soft: var(--own-text);
+  --rule: var(--own-text);
+  --tint: color-mix(in srgb, var(--own-text) 10%, var(--own-paper));
+  --light: color-mix(in srgb, var(--own-text) 25%, var(--own-paper));
+  color-scheme: normal;
+}
+.reading :focus-visible { outline-color: var(--link); }
+.tools { border-bottom: 1px solid var(--rule); font-size: 13px; }
+.tools summary { padding: 0.4rem 1rem; cursor: pointer; }
+.tools summary:focus-visible { outline-offset: -3px; }
+.looks { display: flex; flex-wrap: wrap; align-items: center; gap: 0.5rem 1.25rem; padding: 0.2rem 1rem 0.6rem; }
+.looks label { display: inline-flex; align-items: center; gap: 0.35rem; }
+.looks select, .looks button { color: var(--text); background: var(--paper); border-color: var(--soft); padding: 0.1rem 0.4rem; }
+.looks select option { color: inherit; }
+.looks input[type="checkbox"] { margin: 0; accent-color: var(--link); }
+.looks input[type="color"] { width: 2rem; height: 1.5rem; padding: 0; border: 1px solid var(--soft); background: none; }
+.scroll { flex: 1; min-height: 0; overflow: auto; padding: 1.25rem 1.5rem 3rem; }
+.scroll.stale { opacity: 0.5; }
+.read {
+  max-width: var(--measure, 42em);
+  margin: 0 auto;
+  font: calc(1rem * var(--scale, 1)) / var(--lines, 1.5) var(--family, ui-sans-serif, system-ui, sans-serif);
+  letter-spacing: var(--letters, 0);
+  word-spacing: var(--words, 0);
+  text-align: var(--align, start);
+  overflow-wrap: break-word;
+}
+.read h1, .read h2, .read h3, .read h4, .read h5, .read h6 { margin: 1.4em 0 0.5em; line-height: 1.25; }
+.read h1 { font-size: 1.8em; }
+.read h2 { font-size: 1.4em; }
+.read h3 { font-size: 1.2em; }
+.read h4, .read h5, .read h6 { font-size: 1em; }
+.read p { margin: 0 0 var(--gap, 1em); }
+.read li > p { margin-bottom: 0.3em; }
+.read a { color: var(--link); text-underline-offset: 0.15em; }
+.read code { font-family: ui-monospace, "SF Mono", Menlo, Consolas, monospace; font-size: 0.92em; letter-spacing: 0; }
+.read pre { margin: 0 0 1em; padding: 0.6em 0.8em; background: var(--tint); white-space: pre-wrap; overflow-wrap: anywhere; text-align: start; }
+.read pre code { font-size: 0.9em; }
+.read blockquote { margin: 0 0 1em; padding-inline-start: 1em; border-inline-start: 3px solid var(--rule); }
+.read hr { margin: 1.5em 0; border: 0; border-top: 1px solid var(--rule); }
+.read img { max-width: 100%; height: auto; vertical-align: middle; }
+.read figure { margin: 1em 0; }
+.read figcaption { color: var(--soft); }
+.read .note { margin: 0 0 1em; padding: 0.6em 0.9em; background: var(--tint); border-inline-start: 3px solid var(--link); }
+.read .note > :last-child, .read .comment > :last-child { margin-bottom: 0; }
+.read mark { background: var(--light); color: inherit; }
+.read nav { margin: 0 0 1em; }
+.wide { margin: 0 0 1em; overflow-x: auto; }
+.read table { border-collapse: collapse; }
+.read table { text-align: start; }
+.read th, .read td { padding: 0.3em 0.6em; border: 1px solid var(--rule); vertical-align: top; }
+.read th { background: var(--tint); }
+.read .left { text-align: left; }
+.read .center { text-align: center; }
+.read .right { text-align: right; }
+.read caption { padding: 0.3em 0; color: var(--soft); text-align: start; }
+.read caption.below { caption-side: bottom; }
+.read input[type="text"] {
+  box-sizing: border-box;
+  width: 16em;
+  max-width: 100%;
+  padding: 0.2em 0.4em;
+  border: 1px solid var(--soft);
+  border-radius: 3px;
+  background: var(--paper);
+  color: var(--text);
+  font: inherit;
+}
+.read input[type="checkbox"], .read input[type="radio"] { width: 1.15em; height: 1.15em; margin: 0 0.2em; accent-color: var(--link); vertical-align: -0.15em; }
+.read label { cursor: pointer; }
+.pagemark {
+  display: block;
+  margin: 1.5em 0 1em;
+  border-top: 1px dashed var(--rule);
+  color: var(--soft);
+  font: 400 12px/1.8 ui-sans-serif, system-ui, sans-serif;
+  letter-spacing: 0;
+  word-spacing: 0;
+  text-align: end;
+}
+span.pagemark { display: inline; margin: 0 0.3em; padding: 0 0.35em; border: 1px dashed var(--rule); border-radius: 3px; white-space: nowrap; }
+.plain .pagemark, .quiet .comment, .quiet .comments, .bare .about { display: none; }
+.comment { margin: 0 0 1em; padding: 0.5em 0.8em; background: var(--tint); border-inline-start: 3px solid var(--light); font-size: 0.92em; }
+.comment .comment { margin: 0.5em 0 0; }
+.comment p { margin: 0 0 0.4em; }
+.comment .by { color: var(--soft); }
+.about { margin: 0 0 1em; color: var(--soft); font-size: 0.9em; }
+.about summary { cursor: pointer; }
+.about dl { display: grid; grid-template-columns: max-content 1fr; gap: 0.1em 1em; margin: 0.5em 0 0; }
+.about dd { margin: 0; }
 `;
 
 const html = `
-<div class="frame">
+<div class="frame" lang="en">
 <div class="bar">
   <span class="name"></span>
   <span class="state" role="status"></span>
@@ -251,30 +436,98 @@ const html = `
     <option value="4">400%</option>
   </select>
   <button class="toggle" type="button" data-pane="source">Source</button>
+  <button class="toggle" type="button" data-pane="reading">Reading</button>
   <button class="toggle" type="button" data-pane="pages">Pages</button>
   <button class="save" type="button" hidden>Download .pmd</button>
   <button class="pdf" type="button" disabled>Download PDF</button>
 </div>
 <div class="fault" role="status" hidden></div>
+<details class="warn" hidden><summary></summary><ul></ul></details>
 <div class="panes">
   <div class="source" role="group" aria-label="The text of the file">
     <nav class="sections" aria-label="Sections of the file"></nav>
     <div class="text"></div>
   </div>
-  <div class="pages" tabindex="0" aria-label="The pages of the file"></div>
+  <div class="reading system" role="group" aria-label="The document as text to read">
+    <details class="tools">
+      <summary>How the text looks</summary>
+      <div class="looks" role="group" aria-label="How the text looks">
+        <label>Font
+          <select data-look="font">
+            <option value="sans">Sans serif</option>
+            <option value="serif">Serif</option>
+            <option value="wide">Wide letters</option>
+            <option value="mono">Monospace</option>
+          </select>
+        </label>
+        <label>Text size
+          <select data-look="size">
+            <option value="0.85">85%</option>
+            <option value="1">100%</option>
+            <option value="1.15">115%</option>
+            <option value="1.3">130%</option>
+            <option value="1.5">150%</option>
+            <option value="1.75">175%</option>
+            <option value="2">200%</option>
+            <option value="2.5">250%</option>
+            <option value="3">300%</option>
+    <option value="4">400%</option>
+          </select>
+        </label>
+        <label>Lines
+          <select data-look="lines">
+            <option value="1.3">Close</option>
+            <option value="1.5">Normal</option>
+            <option value="1.8">Apart</option>
+            <option value="2.2">Far apart</option>
+          </select>
+        </label>
+        <label>Letters and words
+          <select data-look="letters">
+            <option value="0">Normal</option>
+            <option value="0.06">Apart</option>
+            <option value="0.12">Far apart</option>
+          </select>
+        </label>
+        <label>Column
+          <select data-look="measure">
+            <option value="30em">Narrow</option>
+            <option value="42em">Medium</option>
+            <option value="60em">Wide</option>
+            <option value="none">As wide as the pane</option>
+          </select>
+        </label>
+        <label>Line ends
+          <select data-look="align">
+            <option value="start">Ragged</option>
+            <option value="justify">Even</option>
+          </select>
+        </label>
+        <label>Colours
+          <select data-look="colours">
+            <option value="system">As the system</option>
+            <option value="light">Light</option>
+            <option value="sepia">Sepia</option>
+            <option value="grey">Grey</option>
+            <option value="dark">Dark</option>
+            <option value="black">Black</option>
+            <option value="own">My own</option>
+          </select>
+        </label>
+        <label class="own" hidden>Text <input data-look="text" type="color"></label>
+        <label class="own" hidden>Background <input data-look="paper" type="color"></label>
+        <label><input data-look="marks" type="checkbox"> Page starts</label>
+        <label><input data-look="notes" type="checkbox"> Comments</label>
+        <label><input data-look="about" type="checkbox"> About the document</label>
+        <button class="reset" type="button">Reset</button>
+      </div>
+    </details>
+    <div class="scroll" tabindex="0" role="region" aria-label="The text of the document"></div>
+  </div>
+  <div class="pages" tabindex="0" role="region" aria-label="The pages of the document"></div>
 </div>
 </div>
 `;
-
-/** A link may lead to the web or to a mail address, and nowhere else. */
-function safe(target) {
-  try {
-    const url = new URL(target);
-    return ['http:', 'https:', 'mailto:'].includes(url.protocol) ? url.href : null;
-  } catch {
-    return null;
-  }
-}
 
 const marker = (line) => line.startsWith('%PMD:') || line.startsWith('%PMD-');
 
@@ -330,6 +583,15 @@ class PmdView extends HTMLElement {
   #root = this.attachShadow({ mode: 'open' });
   #id = ++serial;
   #file = null;
+  /** What the open file says to a reader who cannot see its pages. */
+  #reading = null;
+  /** What the reading pane shows. It follows the text, also when the pages cannot. */
+  #shown = null;
+  #shownKey = '';
+  /** The images of the reading pane, by the id of their asset. */
+  #pictures = new Map();
+  /** How the reader wants the reading pane to look. */
+  #look = { ...LOOK };
   #name = '';
   /** What is being opened: a later call makes an earlier one give up. */
   #turn = 0;
@@ -355,6 +617,7 @@ class PmdView extends HTMLElement {
   #pen = document.createElement('canvas').getContext('2d');
   #near;
   #resized;
+  #widened;
 
   constructor() {
     super();
@@ -369,11 +632,33 @@ class PmdView extends HTMLElement {
     this.#part('.pdf').addEventListener('click', () => this.#download());
     this.#part('.save').addEventListener('click', () => this.#save());
     this.#part('.outline').addEventListener('change', (event) => {
-      const [, , page, y] = this.#file.info.outline[Number(event.target.value)];
-      this.#go(page, y);
+      this.#heading(Number(event.target.value));
       event.target.selectedIndex = 0;
     });
     this.#part('.zoom').addEventListener('change', (event) => this.#zoom(event.target.value));
+    // What the reader chooses for the reading pane holds for every file,
+    // and is there again on the next visit.
+    const scroll = this.#part('.scroll');
+    try {
+      const kept = JSON.parse(localStorage.getItem(KEPT) ?? '{}');
+      for (const key of Object.keys(LOOK)) if (typeof kept[key] === typeof LOOK[key]) this.#look[key] = kept[key];
+    } catch {
+      // A page that may keep nothing shows the pane as it is at first.
+    }
+    this.#part('.looks').addEventListener('change', (event) => {
+      const key = event.target.dataset.look;
+      if (!key) return;
+      this.#look[key] = event.target.type === 'checkbox' ? event.target.checked : event.target.value;
+      this.#dress(true);
+    });
+    this.#part('.reset').addEventListener('click', () => {
+      this.#look = { ...LOOK };
+      this.#dress(true);
+    });
+    this.#dress(false);
+    scroll.addEventListener('scroll', () => this.#where(), { passive: true });
+    this.#widened = new ResizeObserver(() => this.#wide());
+    this.#widened.observe(scroll);
     const pages = this.#part('.pages');
     pages.addEventListener('scroll', () => this.#where(), { passive: true });
     // A page is drawn when it comes near, and dropped when it is far.
@@ -412,6 +697,16 @@ class PmdView extends HTMLElement {
     return this.#file?.info ?? null;
   }
 
+  /**
+   * What a valid file lacks for some readers, such as a title, and what
+   * layout warns of: `[{ code, line, message }]`, by the lines of the file.
+   */
+  get warnings() {
+    const said = ({ code, line, message }) => ({ code, line, message });
+    const layout = (this.#file?.info.problems ?? []).filter((problem) => problem.warning).map(said);
+    return [...layout, ...(this.#reading?.warnings ?? [])].sort((a, b) => a.line - b.line);
+  }
+
   /** The text of the file, with what was changed in it. */
   get source() {
     return this.#text;
@@ -441,20 +736,26 @@ class PmdView extends HTMLElement {
   /** Which panes are shown, from the `panes` attribute. */
   #panes() {
     const asked = (this.getAttribute('panes') ?? 'pages').split(/\s+/);
-    const panes = ['source', 'pages'].filter((pane) => asked.includes(pane));
+    const panes = ['source', 'reading', 'pages'].filter((pane) => asked.includes(pane));
     return panes.length ? panes : ['pages'];
   }
 
   #show() {
     const panes = this.#panes();
-    for (const pane of ['source', 'pages']) {
+    for (const pane of ['source', 'reading', 'pages']) {
       this.#part(`.${pane}`).hidden = !panes.includes(pane);
       const pressed = String(panes.includes(pane));
       this.#part(`[data-pane="${pane}"]`).setAttribute('aria-pressed', pressed);
     }
-    this.#part('.panes').classList.toggle('both', panes.length === 2);
+    const holder = this.#part('.panes');
+    holder.classList.toggle('both', panes.length === 2);
+    holder.classList.toggle('even', panes.length === 2 && !panes.includes('source'));
+    holder.classList.toggle('three', panes.length === 3);
     this.#part('.zoom').hidden = !panes.includes('pages');
+    this.#warn();
     this.#fit();
+    this.#wide();
+    this.#where();
   }
 
   /** Shows or hides a pane. One pane is always shown. */
@@ -500,6 +801,7 @@ class PmdView extends HTMLElement {
     const info = file.info;
     this.#part('.name').textContent = info.title ?? name;
     this.#source(source);
+    this.#study(file, source);
     if (info.valid) {
       await this.#fonts(file, turn);
       if (turn !== this.#turn) return;
@@ -524,6 +826,14 @@ class PmdView extends HTMLElement {
     this.#bytes = [];
     this.#metrics = [];
     this.#file = null;
+    this.#reading = null;
+    this.#shown = null;
+    this.#shownKey = '';
+    for (const { url } of this.#pictures.values()) URL.revokeObjectURL(url);
+    this.#pictures.clear();
+    this.#part('.scroll').replaceChildren();
+    this.#part('.scroll').classList.remove('stale');
+    this.#part('.warn').hidden = true;
     this.#chunks = [];
     this.#part('.pages').replaceChildren();
     this.#part('.pages').classList.remove('stale');
@@ -545,6 +855,7 @@ class PmdView extends HTMLElement {
     this.#say('Not opened');
     const note = document.createElement('div');
     note.className = 'note';
+    note.lang = 'en';
     note.append(Object.assign(document.createElement('p'), { textContent: message }));
     this.#part('.pages').append(note);
   }
@@ -553,6 +864,7 @@ class PmdView extends HTMLElement {
     this.#say('Not valid PMD');
     const note = document.createElement('div');
     note.className = 'note';
+    note.lang = 'en';
     const lead = document.createElement('p');
     lead.textContent = 'This file is not valid PMD, so it has no pages.';
     const list = document.createElement('ol');
@@ -564,6 +876,17 @@ class PmdView extends HTMLElement {
     }
     note.append(lead, list);
     if (problems.some((problem) => problem.code === 'wrong-value')) note.append(this.#settle());
+    if (this.#shown) {
+      // A text that has no pages can still be read.
+      const button = document.createElement('button');
+      button.type = 'button';
+      button.textContent = 'Read its text';
+      button.addEventListener('click', () => {
+        if (!this.#panes().includes('reading')) this.#toggle('reading');
+        this.#part('.scroll').focus();
+      });
+      note.append(button);
+    }
     this.#part('.pages').replaceChildren(note);
   }
 
@@ -695,14 +1018,18 @@ class PmdView extends HTMLElement {
       await this.#fonts(file, turn);
       if (turn !== this.#turn) return;
       this.#file = file;
+      this.#study(file, source);
       this.#part('.name').textContent = info.title ?? this.#name;
       this.#part('.fault').hidden = true;
       this.#part('.pdf').disabled = false;
       this.#sheets();
     } else if (this.#part('.sheet')) {
+      // The pages stay as they were. The reading pane follows the text.
+      this.#prose(read(file, source));
       this.#stale(info.problems);
     } else {
       this.#file = file;
+      this.#study(file, source);
       this.#problems(info.problems);
     }
     this.dispatchEvent(new CustomEvent('pmd-edit', { detail: info }));
@@ -782,7 +1109,7 @@ class PmdView extends HTMLElement {
    * those that are drawn are drawn again.
    */
   #sheets() {
-    const { pages, width, height, labels, outline } = this.#file.info;
+    const { pages, width, height, labels } = this.#file.info;
     const holder = this.#part('.pages');
     holder.classList.remove('stale');
     holder.style.setProperty('--natural', `${(width * 96) / 72}px`);
@@ -809,16 +1136,74 @@ class PmdView extends HTMLElement {
       if (sheet.firstChild) this.#redraw(sheet);
     });
     if (fresh) holder.scrollTop = 0;
+    this.#fit();
+    this.#where();
+  }
 
+  /** Lists the headings of the body, each as a way to it. */
+  #contents() {
+    const outline = this.#shown?.outline ?? [];
     const select = this.#part('.outline');
     const first = new Option('Contents', '', true, true);
     first.disabled = true;
-    const entries = outline.map(([level, text], index) => {
-      return new Option(`${'  '.repeat(level - 1)}${text}`, index);
-    });
+    const entries = outline.map(({ level, text }, index) => new Option(`${'  '.repeat(level - 1)}${text}`, index));
     select.replaceChildren(first, ...entries);
     select.hidden = outline.length < 2;
-    this.#fit();
+  }
+
+  /** Goes to a heading, counted from 0, in the panes that are shown. */
+  #heading(index) {
+    const panes = this.#panes();
+    const reading = panes.includes('reading');
+    const place = this.#shown === this.#reading ? this.#file?.info.outline?.[index] : null;
+    if (place && (panes.includes('pages') || !reading)) this.#go(place[2], place[3]);
+    const entry = this.#shown?.outline[index];
+    // With no pages beside it, the reading pane takes the reader to the heading.
+    if (reading && entry) this.#visit(entry.id, !panes.includes('pages'));
+  }
+
+  /**
+   * Gives the reading pane the look that the reader chose, and shows the
+   * choice in the controls. With `keep`, the browser keeps the choice.
+   */
+  #dress(keep) {
+    const look = this.#look;
+    const pane = this.#part('.reading');
+    const scroll = this.#part('.scroll');
+    for (const control of pane.querySelectorAll('[data-look]')) {
+      if (control.type === 'checkbox') control.checked = look[control.dataset.look];
+      else control.value = look[control.dataset.look];
+      // A value that is no longer offered gives way to the first one.
+      if (control.tagName === 'SELECT' && control.selectedIndex < 0) look[control.dataset.look] = LOOK[control.dataset.look];
+    }
+    const letters = Number(look.letters) || 0;
+    const set = {
+      '--family': FONTS[look.font] ?? FONTS.sans,
+      '--scale': String(Number(look.size) || 1),
+      '--lines': String(Number(look.lines) || 1.5),
+      '--gap': GAPS[look.lines] ?? '1em',
+      '--letters': `${letters}em`,
+      '--words': `${letters * 1.4}em`,
+      '--measure': look.measure,
+      '--align': look.align === 'justify' ? 'justify' : 'start',
+      '--own-text': /^#[0-9a-f]{6}$/i.test(look.text) ? look.text : LOOK.text,
+      '--own-paper': /^#[0-9a-f]{6}$/i.test(look.paper) ? look.paper : LOOK.paper,
+    };
+    for (const [name, value] of Object.entries(set)) pane.style.setProperty(name, value);
+    pane.classList.remove('system', 'light', 'sepia', 'grey', 'dark', 'black', 'own');
+    pane.classList.add(['light', 'sepia', 'grey', 'dark', 'black', 'own'].includes(look.colours) ? look.colours : 'system');
+    for (const own of pane.querySelectorAll('.own')) own.hidden = look.colours !== 'own';
+    scroll.classList.toggle('plain', !look.marks);
+    scroll.classList.toggle('quiet', !look.notes);
+    scroll.classList.toggle('bare', !look.about);
+    if (keep) {
+      try {
+        localStorage.setItem(KEPT, JSON.stringify(look));
+      } catch {
+        // The choice then holds for this visit only.
+      }
+    }
+    this.#wide();
     this.#where();
   }
 
@@ -829,6 +1214,162 @@ class PmdView extends HTMLElement {
     else holder.style.removeProperty('--wide');
     this.#fit();
     this.#where();
+  }
+
+  /**
+   * Reads what a file says to a reader who cannot see its pages, for the
+   * reading pane and for the text that lies over the pages.
+   */
+  #study(file, source) {
+    this.#reading = read(file, source);
+    this.#prose(this.#reading);
+    // Without a language of its own, the text is in no stated language.
+    this.#part('.pages').lang = this.#reading?.lang ?? '';
+    this.#warn();
+  }
+
+  /** Lists the warnings, for whoever writes the file: beside its source. */
+  #warn() {
+    const box = this.#part('.warn');
+    const found = this.warnings;
+    box.hidden = !found.length || !this.#panes().includes('source');
+    const count = found.length === 1 ? '1 warning' : `${found.length} warnings`;
+    box.querySelector('summary').textContent = `${count}: the file is valid, and some readers need more than it gives`;
+    const items = found.map(({ code, line, message }) => {
+      const item = document.createElement('li');
+      item.append(`Line ${line}: ${message.replaceAll('`', '')} `, Object.assign(document.createElement('code'), { textContent: code }));
+      return item;
+    });
+    box.querySelector('ul').replaceChildren(...items);
+  }
+
+  /**
+   * Shows the body in the reading pane. With no body to show, what is
+   * there stays, and looks out of date.
+   */
+  #prose(reading) {
+    const holder = this.#part('.scroll');
+    holder.classList.toggle('stale', !reading);
+    if (!reading) return;
+    this.#shown = reading;
+    const tree = reading.tree();
+    const key = JSON.stringify(tree, (name, value) => (name === 'value' ? undefined : value));
+    const active = this.#root.activeElement;
+    if (key === this.#shownKey) {
+      // Only the form was filled in. Each field shows its value, and the
+      // one that is being typed into stays as it is.
+      const fields = new Map();
+      const find = (node) => {
+        if (typeof node === 'string') return;
+        if (node.field) fields.set(node.attrs.id, node.field);
+        node.children.forEach(find);
+      };
+      find(tree);
+      for (const input of holder.querySelectorAll('input[id]')) {
+        const field = fields.get(input.id);
+        if (field && input !== active) this.#hold(input, [null, field.kind, field.option, field.value]);
+      }
+      return;
+    }
+    this.#shownKey = key;
+    const held = holder.contains(active) ? active.id : '';
+    for (const { url } of this.#pictures.values()) URL.revokeObjectURL(url);
+    this.#pictures.clear();
+    holder.replaceChildren(this.#element(tree, reading));
+    if (held) holder.querySelector(`#${CSS.escape(held)}`)?.focus({ preventScroll: true });
+    this.#contents();
+    this.#wide();
+  }
+
+  /**
+   * An element of the reading pane, from the tree that `pmd-read.js` gives.
+   * The names of the elements and of their attributes are those of that
+   * file, and never text of the document.
+   */
+  #element(node, reading) {
+    if (typeof node === 'string') return document.createTextNode(node);
+    const element = document.createElement(node.tag);
+    for (const [name, value] of Object.entries(node.attrs)) element.setAttribute(name, value);
+    if (node.field) this.#control(element, node.field);
+    if (node.go) {
+      element.addEventListener('click', (event) => {
+        event.preventDefault();
+        this.#visit(node.go);
+      });
+    }
+    if (node.asset) {
+      const picture = this.#picture(node.asset, reading);
+      if (picture) element.src = picture.url;
+      // An image is as large as layout takes it to be, where the pane has the room.
+      if (picture?.size) [element.width, element.height] = picture.size;
+    }
+    element.append(...node.children.map((child) => this.#element(child, reading)));
+    return element;
+  }
+
+  /** Makes a control of the reading pane fill in its form field. */
+  #control(input, field) {
+    const { name, kind, option } = field;
+    if (kind === 'field') {
+      input.autocomplete = 'off';
+      input.spellcheck = false;
+      input.addEventListener('input', () => this.#fill(name, input.value, 300));
+      input.addEventListener('change', () => this.#fill(name, input.value, 0));
+    } else if (kind === 'check') {
+      input.addEventListener('change', () => this.#fill(name, input.checked ? 'yes' : 'no', 0));
+    } else {
+      input.name = `pmd-${this.#id}-read-${name}`;
+      input.addEventListener('change', () => this.#fill(name, option, 0));
+    }
+    this.#hold(input, [null, kind, option, field.value]);
+  }
+
+  /** An image asset as a still picture, for the reading pane. */
+  #picture(id, reading) {
+    if (this.#pictures.has(id)) return this.#pictures.get(id);
+    const asset = reading.asset(id);
+    if (!asset || !['image/png', 'image/jpeg', 'image/svg+xml'].includes(asset.type)) return null;
+    const bytes = still(asset.type, asset.bytes);
+    const picture = {
+      url: URL.createObjectURL(new Blob([bytes], { type: asset.type })),
+      size: asset.type === 'image/svg+xml' ? svgSize(new TextDecoder().decode(bytes)) : null,
+    };
+    this.#pictures.set(id, picture);
+    return picture;
+  }
+
+  /**
+   * Brings an element of the reading pane into view. With `focus`, a
+   * program that reads the screen aloud goes on from there.
+   */
+  #visit(id, focus = true) {
+    const holder = this.#part('.scroll');
+    const target = holder.querySelector(`#${CSS.escape(id)}`);
+    if (!target) return;
+    const calm = matchMedia('(prefers-reduced-motion: reduce)').matches;
+    const top = target.getBoundingClientRect().top - holder.getBoundingClientRect().top + holder.scrollTop - 12;
+    holder.scrollTo({ top, behavior: calm ? 'auto' : 'smooth' });
+    if (!focus) return;
+    if (!target.hasAttribute('tabindex')) target.setAttribute('tabindex', '-1');
+    target.focus({ preventScroll: true });
+  }
+
+  /**
+   * A table that is wider than the reading pane scrolls by itself. The
+   * keyboard reaches it then, and it has a name.
+   */
+  #wide() {
+    for (const box of this.#part('.scroll').querySelectorAll('.wide')) {
+      const over = box.scrollWidth > box.clientWidth;
+      if (over === box.hasAttribute('tabindex')) continue;
+      if (over) {
+        box.setAttribute('tabindex', '0');
+        box.setAttribute('role', 'region');
+        box.setAttribute('aria-label', box.querySelector('caption')?.textContent || 'Table');
+      } else {
+        for (const name of ['tabindex', 'role', 'aria-label']) box.removeAttribute(name);
+      }
+    }
   }
 
   /** Sets how much the text over a picture is scaled to lie on it. */
@@ -843,11 +1384,26 @@ class PmdView extends HTMLElement {
   #where() {
     const info = this.#file?.info;
     if (!info?.valid) return;
-    const holder = this.#part('.pages');
-    const middle = holder.scrollTop + holder.clientHeight / 2;
-    const sheets = [...holder.children];
-    const at = sheets.findIndex((sheet) => sheet.offsetTop + sheet.offsetHeight >= middle);
-    const index = at < 0 ? sheets.length - 1 : at;
+    const panes = this.#panes();
+    let index;
+    if (panes.includes('reading') && !panes.includes('pages')) {
+      // In the reading pane, the page in view is the one whose start was passed last.
+      const scroll = this.#part('.scroll');
+      const marks = this.#look.marks ? [...scroll.querySelectorAll('.pagemark')] : [];
+      if (!marks.length) {
+        this.#say(info.pages === 1 ? '1 page' : `${info.pages} pages`);
+        return;
+      }
+      const middle = scroll.getBoundingClientRect().top + scroll.clientHeight / 2;
+      const passed = marks.findLast((mark) => mark.getBoundingClientRect().top <= middle);
+      index = passed ? Number(passed.id.slice('r-page-'.length)) : 0;
+    } else {
+      const holder = this.#part('.pages');
+      const middle = holder.scrollTop + holder.clientHeight / 2;
+      const sheets = [...holder.children];
+      const at = sheets.findIndex((sheet) => sheet.offsetTop + sheet.offsetHeight >= middle);
+      index = at < 0 ? sheets.length - 1 : at;
+    }
     // A page may have a label that is not its number, such as "iv".
     const label = info.labels[index] ?? String(index + 1);
     const counted = `${index + 1} of ${info.pages}`;
@@ -862,7 +1418,7 @@ class PmdView extends HTMLElement {
     this.#urls.set(index, url);
     const image = Object.assign(new Image(), { src: url, alt: '', draggable: false });
     const text = this.#file.text(index);
-    sheet.append(image, this.#layer(text), this.#fields(text.fields));
+    sheet.append(image, this.#layer(text, index), this.#fields(text.fields));
   }
 
   /** Draws a sheet again, and shows the new picture once it is ready. */
@@ -881,14 +1437,14 @@ class PmdView extends HTMLElement {
     this.#urls.set(index, url);
     const text = file.text(index);
     sheet.querySelector('img').replaceWith(image);
-    sheet.querySelector('.layer').replaceWith(this.#layer(text));
+    sheet.querySelector('.layer').replaceWith(this.#layer(text, index));
     // Fields that are where they were stay, and so does the one typed into.
     const fields = sheet.querySelector('.fields');
     if (fields.dataset.key !== this.#key(text.fields)) {
       fields.replaceWith(this.#fields(text.fields));
       return;
     }
-    [...fields.children].forEach((input, at) => {
+    fields.querySelectorAll('input').forEach((input, at) => {
       if (input !== this.#root.activeElement) this.#hold(input, text.fields[at]);
     });
   }
@@ -901,9 +1457,9 @@ class PmdView extends HTMLElement {
     sheet.replaceChildren();
   }
 
-  /** What says whether the fields of a page are where they were. */
+  /** What says whether the fields of a page are where they were, with the names they had. */
   #key(fields) {
-    return JSON.stringify(fields.map((field) => field.toSpliced(3, 1)));
+    return JSON.stringify(fields.map((field) => [field.toSpliced(3, 1), this.#reading?.field(field[0], field[2])]));
   }
 
   /** Makes a field show the value that the form section gives it. */
@@ -915,6 +1471,12 @@ class PmdView extends HTMLElement {
   /**
    * The form fields of a page, to lie over its picture. What is typed into
    * one goes into the form section of the text, and the page paints it.
+   *
+   * A field is named by the text of its label in the body. The choices of
+   * one group are in one element, which the label of the group names, if
+   * they follow one another on the page. If another field stands between
+   * them, each choice says the label of the group before its own. A field
+   * with no label is named by its own name.
    */
   #fields(fields) {
     const { width, height } = this.#file.info;
@@ -923,12 +1485,39 @@ class PmdView extends HTMLElement {
     box.dataset.key = this.#key(fields);
     box.style.width = `${width}px`;
     box.style.height = `${height}px`;
+    // How many runs the choices of each group make on this page.
+    const runs = new Map();
+    fields.forEach(([name, kind], index) => {
+      if (kind === 'choice' && !(fields[index - 1]?.[1] === 'choice' && fields[index - 1][0] === name)) {
+        runs.set(name, (runs.get(name) ?? 0) + 1);
+      }
+    });
+    let group = null;
     for (const field of fields) {
       const [name, kind, option, , x, y, w, h, face, size] = field;
       const input = document.createElement('input');
       input.type = { field: 'text', check: 'checkbox', choice: 'radio' }[kind];
       const said = name.replaceAll('-', ' ');
-      input.setAttribute('aria-label', option ? `${said}: ${option}` : said);
+      const label = this.#reading?.field(name, option) ?? { name: null, group: null };
+      if (kind !== 'choice') {
+        input.setAttribute('aria-label', label.name ?? said);
+        group = null;
+      } else if (label.group && runs.get(name) > 1) {
+        input.setAttribute('aria-label', `${label.group} ${label.name ?? option}`);
+        group = null;
+      } else if (label.group) {
+        input.setAttribute('aria-label', label.name ?? option);
+        if (group?.dataset.name !== name) {
+          group = document.createElement('div');
+          group.dataset.name = name;
+          group.setAttribute('role', 'radiogroup');
+          group.setAttribute('aria-label', label.group);
+          box.append(group);
+        }
+      } else {
+        input.setAttribute('aria-label', label.name ?? `${said}: ${option}`);
+        group = null;
+      }
       Object.assign(input.style, {
         left: `${x}px`,
         top: `${y}px`,
@@ -948,7 +1537,7 @@ class PmdView extends HTMLElement {
         input.addEventListener('change', () => this.#fill(name, option, 0));
       }
       this.#hold(input, field);
-      box.append(input);
+      (group ?? box).append(input);
     }
     return box;
   }
@@ -976,64 +1565,106 @@ class PmdView extends HTMLElement {
     });
   }
 
-  /** The text and the links of a page, to lie over its picture. */
-  #layer({ words, links }) {
+  /**
+   * The text and the links of a page, to lie over its picture.
+   *
+   * Where the layout says which part of the body each word is of, the text
+   * is given as the body has it. The lines of a part are together, and the
+   * parts are in the order of the body, whatever the order in which they
+   * are painted. A heading is a heading, with its level. What is of no part
+   * of the body, such as a page number in the margin, is not read aloud.
+   * The body says where a space is between two words, and a word says its
+   * language if it is not that of the document. A link holds its words and
+   * is named by them, and a link on several lines is one link.
+   */
+  #layer({ words, links }, index) {
     const { width, height } = this.#file.info;
     const layer = document.createElement('div');
     layer.className = 'layer';
     layer.style.width = `${width}px`;
     layer.style.height = `${height}px`;
+    const said = this.#reading?.page(index);
+    const known = said?.words.length === words.length && said.links.length === links.length;
+    const notes = known ? said.words : [];
+    const lang = this.#reading?.lang ?? null;
 
-    // The words on one baseline, from left to right, are one line of text.
-    // Each word is as wide as the way to the next one, so every word starts
-    // where the page has it, whatever the browser makes of the font.
+    // The words on one baseline, from left to right, that are of one part
+    // are one line of text. The marker of a list item is on the line of
+    // its item. Each word is as wide as the way to the next one, so every
+    // word starts where the page has it, whatever the browser makes of the
+    // font.
     let line = [];
     const lines = [line];
-    for (const word of words) {
+    words.forEach((word, at) => {
+      const note = notes[at];
       const last = line.at(-1);
-      if (last && (last[2] !== word[2] || word[1] < last[1])) lines.push((line = []));
-      line.push(word);
-    }
+      const other = last && last.note?.kind !== 'marker' && last.note?.part !== note?.part;
+      if (last && (last.word[2] !== word[2] || word[1] < last.word[1] || other)) lines.push((line = []));
+      line.push({ word, note, at });
+    });
+    const parts = new Map();
+    const spans = [];
+    const rows = [];
     for (const line of lines.filter((line) => line.length)) {
-      const tallest = line.reduce((a, b) => (b[3] > a[3] ? b : a));
+      const tallest = line.reduce((a, b) => (b.word[3] > a.word[3] ? b : a)).word;
       const [face, , baseline, size] = tallest;
       const [ascent, descent] = this.#metrics[face] ?? [0.8, 0.2];
       const row = document.createElement('div');
       row.className = 'line';
-      row.style.left = `${line[0][1]}px`;
+      const left = line[0].word[1];
       // With a line as high as its text is large, this is where its baseline is.
-      row.style.top = `${baseline - (size * (1 + ascent - descent)) / 2}px`;
+      const top = baseline - (size * (1 + ascent - descent)) / 2;
+      row.style.left = `${left}px`;
+      row.style.top = `${top}px`;
       row.style.font = `${size}px/1 ${this.#family(face)}`;
-      line.forEach(([face, x, , size, text], at) => {
+      line.forEach(({ word: [face, x, , size, text], note, at }, place) => {
         const span = document.createElement('span');
         span.style.font = `${size}px/1 ${this.#family(face)}`;
-        const next = line[at + 1];
+        const next = line[place + 1];
         let apart = false;
         if (next) {
-          span.style.width = `${next[1] - x}px`;
-          // What follows without a gap, as a full stop does, is the same word.
-          this.#pen.font = span.style.font;
-          apart = next[1] - x - this.#pen.measureText(text).width > size / 10;
+          span.style.width = `${next.word[1] - x}px`;
+          // The body says whether a space is before the next word. Where
+          // the words do not spell the body, a gap says so: what follows
+          // without one, as a full stop does, is the same word.
+          apart = note?.kind === 'marker' ? true : next.note?.gap;
+          if (apart === undefined) {
+            this.#pen.font = span.style.font;
+            apart = next.word[1] - x - this.#pen.measureText(text).width > size / 10;
+          }
         }
         span.textContent = apart ? `${text} ` : text;
+        if (note?.lang && note.lang !== lang) span.lang = note.lang;
+        // The control over a form field says its value.
+        if (note?.value) span.setAttribute('aria-hidden', 'true');
+        spans[at] = span;
+        rows[at] = { row, left, top };
         row.append(span);
       });
-      layer.append(row);
+      const { note } = line.find(({ note }) => note?.kind !== 'marker') ?? line[0];
+      const key = note?.part ?? '';
+      if (!parts.has(key)) {
+        const part = document.createElement('div');
+        part.className = 'part';
+        if (note?.kind === 'heading') {
+          part.setAttribute('role', 'heading');
+          part.setAttribute('aria-level', note.level);
+        }
+        if (known && !key) part.setAttribute('aria-hidden', 'true');
+        parts.set(key, { part, order: note?.order ?? Infinity });
+      }
+      parts.get(key).part.append(row);
     }
+    const ordered = [...parts.values()].sort((a, b) => (a.order === b.order ? 0 : a.order < b.order ? -1 : 1));
+    layer.append(...ordered.map(({ part }) => part));
 
-    for (const [target, x, y, w, h] of links) {
+    links.forEach(([target, x, y, w, h], at) => {
       const link = document.createElement('a');
-      Object.assign(link.style, {
-        left: `${x}px`,
-        top: `${y}px`,
-        width: `${w}px`,
-        height: `${h}px`,
-      });
+      link.draggable = false;
       const place = target.startsWith('#') ? this.#file.info.anchors[target.slice(1)] : null;
       const address = place ? null : safe(target);
       if (place) {
         link.href = target;
-        link.setAttribute('aria-label', `Go to ${target.slice(1)}`);
         link.addEventListener('click', (event) => {
           event.preventDefault();
           this.#go(...place);
@@ -1042,12 +1673,31 @@ class PmdView extends HTMLElement {
         link.href = address;
         link.target = '_blank';
         link.rel = 'noopener noreferrer';
-        link.setAttribute('aria-label', address);
       } else {
-        continue;
+        return;
       }
-      layer.append(link);
-    }
+      const about = known ? said.links[at] : null;
+      const under = (about?.words ?? []).filter((word) => rows[word].row === rows[about.words[0]].row);
+      const inside = under.length && spans[under[0]].parentElement.className === 'line';
+      if (inside) {
+        // The link holds its words, so they are its text.
+        spans[under[0]].before(link);
+        link.append(...under.map((word) => spans[word]));
+      } else {
+        link.className = 'box';
+        Object.assign(link.style, { left: `${x}px`, top: `${y}px`, width: `${w}px`, height: `${h}px` });
+        layer.append(link);
+      }
+      // The first box of a link says all of it. Its other boxes are for the
+      // mouse only.
+      const name = about?.name ?? (inside ? null : place ? `Go to ${target.slice(1)}` : address);
+      if (about && !about.first) {
+        link.tabIndex = -1;
+        link.setAttribute('aria-hidden', 'true');
+      } else if (name && name !== link.textContent.trim()) {
+        link.setAttribute('aria-label', name);
+      }
+    });
     return layer;
   }
 
