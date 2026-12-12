@@ -32,7 +32,7 @@ export async function viewer(call, view) {
   await view.click(...from);
   await view.click(...to, { modifiers: ['Shift'] });
   const text = await call(selected);
-  const whole = text.includes('A page that does not move') && text.includes('A sample for the first slice');
+  const whole = text.includes('A page that does not move') && text.includes('A sample of running text');
   const selection = { name: 'a click and a shift-click select the text of the page', ok: whole, said: `it selected ${JSON.stringify(text.slice(0, 80))}` };
   return [selection, ...JSON.parse(await call(checks))];
 }

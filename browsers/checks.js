@@ -101,8 +101,8 @@ export async function checks() {
   };
 
   await step('the article has its pages', async () => {
-    same(view.info.pages, 6, 'the number of pages');
-    same(state(), 'Page i (1 of 6)', 'the page shown');
+    same(view.info.pages, 4, 'the number of pages');
+    same(state(), 'Page i (1 of 4)', 'the page shown');
     await drawn(all('.sheet img'));
     expect(all('.layer a').length > 0, 'the page has no links');
     expect([...document.fonts].every((font) => font.status === 'loaded'), 'a font of the file is not loaded');
@@ -144,9 +144,9 @@ export async function checks() {
     const rule = '@page { size: A5; margin: 14mm; }\n';
     await type('%PMD:style\n', `%PMD:style\n${rule}`);
     expect(Math.abs(view.info.width - 419.53) < 0.01, `an A5 page is ${view.info.width} points wide`);
-    expect(view.info.pages > 6, 'smaller pages are no more pages');
+    expect(view.info.pages > 4, 'smaller pages are no more pages');
     await type(rule, '');
-    same(view.info.pages, 6, 'the number of pages as written');
+    same(view.info.pages, 4, 'the number of pages as written');
   });
 
   await step('a link in the page goes to its target', async () => {
@@ -155,7 +155,7 @@ export async function checks() {
     one('.layer a').click();
     await wait(1200);
     expect(pages.scrollTop > 0, 'the pages did not move');
-    same(state(), 'Page 1 (2 of 6)', 'the page shown');
+    same(state(), 'Page 1 (2 of 4)', 'the page shown');
   });
 
   await step('the contents menu goes to a heading', async () => {
@@ -163,7 +163,7 @@ export async function checks() {
     menu.value = String(menu.options.length - 2);
     menu.dispatchEvent(new Event('change'));
     await wait(1200);
-    same(state(), 'Page 5 (6 of 6)', 'the page shown');
+    same(state(), 'Page 3 (4 of 4)', 'the page shown');
     await drawn(all('.sheet img'));
   });
 
