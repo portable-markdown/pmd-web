@@ -31,7 +31,7 @@ bun test
 
 `bun run serve` serves the page to this machine and prints its address. The samples of the specification are at `/samples/`. A page of another repository can be served with the viewer: `serve(port, directory)` in `serve.js` serves the files of the directory before its own.
 
-`bun run browsers` goes through the viewer in Chrome, WebKit and Firefox, and fails if a check fails: it selects text with the mouse, changes the source and the style, follows a link, works the invoice out again and fills in the form. `bun run browsers webkit` runs one of them. None opens a window. Chrome and WebKit, the engine of Safari, are driven by [`Bun.WebView`](https://bun.com/docs/runtime/webview), which is experimental, and has WebKit on a Mac only. Firefox is driven by `browsers/firefox.js`, which has the same shape.
+`bun run browsers` goes through the viewer in Chrome, WebKit and Firefox, and fails if a check fails: it selects text with the mouse, makes the pages larger, changes the source and the style, follows a link, works the invoice out again and fills in the form. `bun run browsers webkit` runs one of them. None opens a window. Chrome and WebKit, the engine of Safari, are driven by [`Bun.WebView`](https://bun.com/docs/runtime/webview), which is experimental, and has WebKit on a Mac only. Firefox is driven by `browsers/firefox.js`, which has the same shape.
 
 ## Licence
 

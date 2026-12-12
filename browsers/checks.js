@@ -120,6 +120,36 @@ export async function checks() {
     same(line.lineHeight, line.fontSize, 'the height of a line of the text layer');
   });
 
+  await step('the pages can be made larger than their pane', async () => {
+    const zoom = one('.zoom');
+    const pages = one('.pages');
+    const wide = () => one('.sheet').getBoundingClientRect().width;
+    const choose = async (value) => {
+      zoom.value = value;
+      zoom.dispatchEvent(new Event('change', { bubbles: true }));
+      await wait(300);
+    };
+    const fitted = wide();
+    expect(fitted <= pages.clientWidth, 'a page is wider than its pane before it is made larger');
+    same([...zoom.options].at(-1).textContent, '400%', 'the largest size');
+    await choose('1');
+    const paper = wide();
+    // A point of the page is 1/72 of an inch, and a pixel of CSS 1/96.
+    expect(Math.abs(paper - (view.info.width * 96) / 72) < 1, `a page is ${paper} wide at 100%, and its paper ${view.info.width} points`);
+    await choose('4');
+    expect(Math.abs(wide() - 4 * paper) < 1, `a page is ${wide()} wide at 400%, not 4 times ${paper}`);
+    expect(pages.scrollWidth > pages.clientWidth, 'the pane does not scroll to the side');
+    const { width, height } = one('.sheet').getBoundingClientRect();
+    expect(Math.abs(width / height - view.info.width / view.info.height) < 0.002, 'a larger sheet has another shape');
+    const line = one('.layer .line').getBoundingClientRect();
+    expect(line.height > 0 && line.left >= one('.sheet').getBoundingClientRect().left, 'the text does not lie on the larger page');
+    await choose('');
+    same(wide(), fitted, 'the width of a page that fits again');
+    pages.scrollTop = 0;
+    pages.scrollLeft = 0;
+    await wait(200);
+  });
+
   await step('the text to edit lies on its coloured copy', () => {
     const area = one('textarea');
     same(area.scrollHeight, area.clientHeight, 'the height of the text');
