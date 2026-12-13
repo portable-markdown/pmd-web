@@ -1,0 +1,157 @@
+%PMD-0.1
+%PMD:meta
+title: What a viewer gives a reader who cannot see the pages
+author: A. Tester
+subject: A test document for the structure of the pages: issue 3 and pull request 16 of the specification.
+date: 2026-12-11
+lang: en
+%PMD:body
+# What a viewer gives a reader who cannot see the pages {#top}
+
+This document goes with the proposal to say what a viewer and a PDF export give to a program that reads the pages aloud ([issue 3](https://github.com/portable-markdown/spec/issues/3), [pull request 16](https://github.com/portable-markdown/spec/pull/16)). It has every element of the table in that proposal. Go through it with a screen reader, in the reading view and on the pages.
+
+## 1. Headings {#headings}
+
+The headings of this document have the levels 1 to 6. The list of headings in the bar of the viewer shows them, each under the one before it of a lower level.
+
+### A heading of level 3
+
+#### A heading of level 4
+
+##### A heading of level 5
+
+###### A heading of level 6
+
+## 2. Blocks of text {#blocks}
+
+A paragraph with *emphasis*, **strong** words, a `code span`, a [link](https://example.org/) and a :mark[highlight]. A passage in another language says so: the motto is :span[liberté, égalité, fraternité]{lang=fr}.
+
+> A quote, in two lines of the file.
+> A screen reader says where it starts and ends.
+
+```
+A code block keeps
+    its spaces.
+```
+
+A rule follows. It is a line on the page, and nothing is said for it.
+
+---
+
+## 3. Lists {#lists}
+
+1. An ordered list has numbers.
+2. Its second item holds a list:
+   - a bulleted item
+   - and another
+3. Its third item ends it.
+
+On the pages, the marker of each item is given before the item, and the list is in the order of the body.
+
+## 4. A table that runs over two pages {#table}
+
+::: table {#stock header-columns=1}
+:: column
+:: column {type=number}
+:: column {type=number}
+
+| Depot | In stock | On order |
+|:--|--:|--:|
+| Aberdeen | 120 | 0 |
+| Bath | 80 | 40 |
+| Belfast | 64 | 10 |
+| Birmingham | 310 | 0 |
+| Bradford | 45 | 60 |
+| Brighton | 72 | 12 |
+| Bristol | 150 | 0 |
+| Cambridge | 38 | 20 |
+| Cardiff | 96 | 0 |
+| Carlisle | 21 | 30 |
+| Chester | 55 | 0 |
+| Coventry | 140 | 15 |
+| Derby | 61 | 0 |
+| Dundee | 33 | 25 |
+| Durham | 47 | 0 |
+| Edinburgh | 205 | 0 |
+| Exeter | 58 | 10 |
+| Glasgow | 260 | 0 |
+| Gloucester | 29 | 40 |
+| Hull | 77 | 0 |
+| Inverness | 18 | 20 |
+| Leeds | 190 | 0 |
+| Leicester | 84 | 10 |
+| Lincoln | 26 | 0 |
+| Liverpool | 230 | 0 |
+| Manchester | 340 | 0 |
+| Newcastle | 125 | 30 |
+| Norwich | 49 | 0 |
+| Nottingham | 110 | 0 |
+| Oxford | 66 | 20 |
+
+Stock by depot, counted on 1 December.
+:::
+
+The header row of this table is painted again at the top of the second page. That copy is of no part of the body. It is not read a second time, and the table is one table in the reading view. The page numbers in the margin are of no part either.
+
+## 5. An image and a figure {#images}
+
+::: figure
+![The logo: a white frame in a blue square](asset:logo)
+
+The logo of the example.
+:::
+
+## 6. A form {#form}
+
+:label[Name]{for=name} :field{name=name}
+
+:check{name=agree} :label[I have read the terms]{for=agree}
+
+### :label[Format]{for=format}
+
+:choice{name=format value=paper} :label[On paper]{for=format value=paper}
+:choice{name=format value=file} :label[As a file]{for=format value=file}
+
+The value of the text field is said once, by the control, and not again as text of the page.
+
+## 7. A page reference {#reference}
+
+The table of section 4 starts on page :page{of=stock}. The number is a link to the table.
+
+## 8. Comments {#comments}
+
+This paragraph has a comment about two of its words, with a reply. A comment about the whole document comes after the body.
+
+::: custom
+This block is in a directive with a name that means nothing. It is a group of blocks with no role of its own.
+:::
+%PMD:style
+%FONTS r i b m
+%INCLUDE base.css
+%INCLUDE form.css
+figure img { width: 36pt; }
+figure { font-size: 0.9em; color: #333; }
+custom { border-inline-start: 2pt solid #999; padding-inline-start: 8pt; }
+blockquote { font-style: italic; color: #444; }
+pre { font-family: "Noto Sans Mono"; font-size: 0.85em; background-color: #f3f3f0; padding: 6pt 8pt; }
+code { font-family: "Noto Sans Mono"; font-size: 0.9em; }
+table { font-feature-settings: "tnum"; }
+%INCLUDE logo.asset
+%FONT-ASSETS r i b m
+%PMD:form
+name: Ada Lovelace
+agree: yes
+format: file
+%PMD:comments
+::: comment {#c1 at=115 quote="two of its words" by="Sam Lee" date=2026-12-10}
+Which two words?
+:::
+
+::: comment {re=c1 by="A. Tester" date=2026-12-11}
+The words that are highlighted on the page.
+:::
+
+::: comment {by="Sam Lee" date=2026-12-11}
+A comment about the whole document.
+:::
+%PMD:end

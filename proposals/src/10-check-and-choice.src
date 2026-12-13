@@ -1,0 +1,42 @@
+%PMD-0.1
+%PMD:meta
+title: A box to tick and one choice of several
+subject: A test document for issue 10 of the specification: a check and a choice look the same on the page.
+date: 2026-12-11
+lang: en
+%PMD:body
+# A box to tick and one choice of several {#top}
+
+This document goes with [issue 10](https://github.com/portable-markdown/spec/issues/10) of the specification. A `check` is a box to tick. A `choice` is one option of a group, and at most one of a group is chosen. On the page, layout paints both as the same square. A reader who sees the page cannot tell whether one answer or several are wanted.
+
+## 1. Tick all that you want {#checks}
+
+:check{name=day-1} :label[Monday]{for=day-1}
+:check{name=day-2} :label[Tuesday]{for=day-2}
+:check{name=day-3} :label[Wednesday]{for=day-3}
+
+## 2. Choose one {#choices}
+
+### :label[Room]{for=room}
+
+:choice{name=room value=single} :label[Single]{for=room value=single}
+:choice{name=room value=double} :label[Double]{for=room value=double}
+:choice{name=room value=none} :label[No room]{for=room value=none}
+
+## What to check {#check}
+
+On the page, the six squares look the same. Two are filled in, one in each section, and nothing shows that the second section takes only one answer.
+
+In the reading view, the first three are boxes to tick and the last three are round buttons of one group, as a browser draws them. A screen reader says "checkbox" for the first three and "radio button, 2 of 3" for a choice, on the page as well as in the reading view. So today the page tells a reader who cannot see it more than a reader who can.
+
+The issue asks for one of two things: a different look for the two kinds in the default stylesheet, or a note that the text beside a group must say how many answers it takes.
+%PMD:style
+%FONTS r b
+%INCLUDE base.css
+%INCLUDE form.css
+%FONT-ASSETS r b
+%PMD:form
+day-1: yes
+day-3: yes
+room: double
+%PMD:end
