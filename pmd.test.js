@@ -58,3 +58,26 @@ test('a table is worked out again after one of its numbers is changed', async ()
   expect((await open(settled, module)).info.valid).toBe(true);
   expect((await open(source, module)).recalculate()).toBe(source);
 });
+
+test('a layout section that is not the layout of the document is told apart', async () => {
+  const source = await Bun.file(`${here}/pmd-rs/spec/samples/form.pmd`).text();
+  const recorded = (await open(source, module)).recorded();
+  const whole = await open(recorded, module);
+  expect([whole.info.recorded, whole.info.stale, whole.info.problems.length]).toEqual([true, false, 0]);
+
+  // An answer is changed by hand: the pages are still those of the section.
+  const file = await open(recorded.replace('\nfull-name: Ada Lovelace\n', '\nfull-name: Grace Hopper\n'), module);
+  expect([file.info.valid, file.info.stale]).toEqual([true, true]);
+  expect(file.info.problems.map((problem) => problem.code)).toEqual(['stale-layout']);
+  expect(file.page(0)).toBe(whole.page(0));
+  expect(file.json().form[0]).toEqual(['full-name', 'Grace Hopper']);
+  expect(() => file.pdf()).toThrow('not the layout');
+
+  const again = await open(file.recorded(), module);
+  expect([again.info.valid, again.info.stale]).toEqual([true, false]);
+  expect(again.page(0)).not.toBe(whole.page(0));
+
+  // A field that is filled in takes the layout section with it.
+  const filled = await open(whole.fill('organisation', 'Analytical Engines'), module);
+  expect([filled.info.recorded, filled.info.stale]).toEqual([true, false]);
+});

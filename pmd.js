@@ -47,6 +47,9 @@ export class PmdFile {
    * What the file says before any of its pages: `valid`, `problems`, `title`,
    * `lang`, `pages`, `width` and `height` in points, `labels`, `faces`,
    * `anchors`, `outline`, and `recorded` if the file has a layout section.
+   * `stale` says that the section is not the layout of the document: the
+   * pages are then what the section says, `problems` says where the two
+   * part, and `pdf()` throws.
    */
   info;
 
@@ -104,14 +107,15 @@ export class PmdFile {
     return JSON.parse(decoder.decode(this.#answer('pmd_json')));
   }
 
-  /** The file with the layout of its pages in its layout section. */
+  /** The file with the layout of its document in its layout section. */
   recorded() {
     return decoder.decode(this.#answer('pmd_recorded'));
   }
 
   /**
    * The text of the file with a form field filled in, and nothing else
-   * changed. An empty value empties the field. This file stays as it is.
+   * changed but its layout section, if it has one, which is recorded again.
+   * An empty value empties the field. This file stays as it is.
    */
   fill(name, value) {
     this.#give(encoder.encode(`${name}\n${value}`));
@@ -120,13 +124,14 @@ export class PmdFile {
 
   /**
    * The text of the file with every cell that a formula is about holding
-   * what the formula gives. This file stays as it is.
+   * what the formula gives, and its layout section, if it has one, recorded
+   * again. This file stays as it is.
    */
   recalculate() {
     return decoder.decode(this.#answer('pmd_recalculate'));
   }
 
-  /** The layout section that the pages give. */
+  /** The layout section that the layout of the document gives. */
   record() {
     return decoder.decode(this.#answer('pmd_record'));
   }

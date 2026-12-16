@@ -220,6 +220,52 @@ export async function checks() {
     expect(!one('.save').hidden, 'the changed file cannot be downloaded');
   });
 
+  await step('recorded pages that are not the pages of the document are said to be so', async () => {
+    await choose('form');
+    const { open } = await import(new URL('pmd.js', document.baseURI).href);
+    const recorded = (await open(view.source)).recorded();
+    const load = async (text) => {
+      const opened = next('pmd-open', 700);
+      await view.load(text, 'form.pmd');
+      await opened;
+    };
+    await load(recorded);
+    expect(view.info.recorded && !view.info.stale, 'the recorded file is not shown as its own pages');
+    expect(one('.fault').hidden && !one('.pdf').disabled, 'a file with its own layout has a warning or no PDF');
+
+    // An answer is changed by hand, and the layout section is left as it was.
+    await load(recorded.replace('\nfull-name: Ada Lovelace\n', '\nfull-name: Grace Hopper\n'));
+    expect(view.info.valid && view.info.stale, 'the file is not said to be stale');
+    expect(!one('.fault').hidden, 'nothing says that the pages are not those of the document');
+    expect(one('.fault').textContent.includes('not the pages of its document'), one('.fault').textContent);
+    expect(one('.pages').classList.contains('stale'), 'the pages are not dimmed');
+    expect(one('.pdf').disabled, 'a PDF can be made of the stale pages');
+    expect(painted().some((line) => line.includes('Ada Lovelace')), 'the pages are not those of the section');
+
+    const again = all('.fault button').find((button) => button.textContent === 'Record again');
+    expect(again, 'there is no button to record the layout again');
+    again.click();
+    await next('pmd-edit');
+    expect(!view.info.stale && one('.fault').hidden, 'the layout is still stale');
+    expect(!one('.pages').classList.contains('stale') && !one('.pdf').disabled, 'the pages are still held back');
+    expect(painted().some((line) => line.includes('Grace Hopper')), 'the pages do not show the new answer');
+    expect(!painted().some((line) => line.includes('Ada Lovelace')), 'the pages still show the old answer');
+
+    // Typing into the text of a recorded file leaves its layout behind as well.
+    const area = all('textarea').find((area) => area.value.includes('full-name: Grace Hopper'));
+    expect(area, 'no part of the text has the answer');
+    area.focus();
+    area.value = area.value.replace('full-name: Grace Hopper', 'full-name: Mary Somerville');
+    area.dispatchEvent(new InputEvent('input', { bubbles: true }));
+    await next('pmd-edit');
+    expect(view.info.stale && !one('.fault').hidden && one('.pdf').disabled, 'the typed change is not said to be stale');
+    expect(painted().some((line) => line.includes('Grace Hopper')), 'the pages are not those of the section');
+    all('.fault button').find((button) => button.textContent === 'Record again').click();
+    await next('pmd-edit');
+    expect(!view.info.stale && one('.fault').hidden, 'the layout is still stale after the typed change');
+    expect(painted().some((line) => line.includes('Mary Somerville')), 'the pages do not show what was typed');
+  });
+
   await step('a file that is not valid has no pages', async () => {
     await view.load('%PMD-0.1\n%PMD:body\nText.\n', 'bad.pmd');
     same(state(), 'Not valid PMD', 'the state');

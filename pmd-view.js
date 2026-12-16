@@ -485,10 +485,11 @@ class PmdView extends HTMLElement {
       await this.#fonts(file, turn);
       if (turn !== this.#turn) return;
       this.#sheets();
+      if (info.stale) this.#unconfirmed(info.problems);
     } else {
       this.#problems(info.problems);
     }
-    this.#part('.pdf').disabled = !info.valid;
+    this.#part('.pdf').disabled = !info.valid || info.stale;
     this.dispatchEvent(new CustomEvent('pmd-open', { detail: info }));
   }
 
@@ -678,8 +679,9 @@ class PmdView extends HTMLElement {
       this.#file = file;
       this.#part('.name').textContent = info.title ?? this.#name;
       this.#part('.fault').hidden = true;
-      this.#part('.pdf').disabled = false;
+      this.#part('.pdf').disabled = info.stale;
       this.#sheets();
+      if (info.stale) this.#unconfirmed(info.problems);
     } else if (this.#part('.sheet')) {
       this.#stale(info.problems);
     } else {
@@ -687,6 +689,39 @@ class PmdView extends HTMLElement {
       this.#problems(info.problems);
     }
     this.dispatchEvent(new CustomEvent('pmd-edit', { detail: info }));
+  }
+
+  /**
+   * Says that the pages are those of a layout section that is not the
+   * layout of the document, and offers to record the layout again. The
+   * pages stay, dimmed: they are what the file records, and they may show
+   * what its document does not say.
+   */
+  #unconfirmed(problems) {
+    const lead = document.createElement('p');
+    lead.textContent =
+      'The pages recorded in this file are not the pages of its document. They are shown as recorded.';
+    const list = document.createElement('ul');
+    for (const { line, message } of problems.filter((problem) => !problem.warning)) {
+      const item = document.createElement('li');
+      item.textContent = `Line ${line}: ${message.replaceAll('`', '')}`;
+      list.append(item);
+    }
+    const said = document.createElement('div');
+    said.append(lead, list);
+    const fault = this.#part('.fault');
+    fault.replaceChildren(said);
+    fault.classList.remove('sums');
+    // A document that cannot be laid out has no layout to record.
+    if (problems.some((problem) => problem.code === 'stale-layout')) {
+      const button = document.createElement('button');
+      button.type = 'button';
+      button.textContent = 'Record again';
+      button.addEventListener('click', () => this.#change((file) => file.recorded()));
+      fault.append(button);
+    }
+    fault.hidden = false;
+    this.#part('.pages').classList.add('stale');
   }
 
   /** Says why the text has no pages, and keeps the pages it had. */
