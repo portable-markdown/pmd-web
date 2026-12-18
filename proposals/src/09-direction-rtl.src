@@ -1,0 +1,42 @@
+%PMD-0.1
+%PMD:meta
+title: وثيقة اختبار
+subject: A test document for direction in the body: issue 9 and pull request 20 of the specification.
+date: 2026-12-11
+lang: ar
+dir: rtl
+%PMD:body
+# وثيقة اختبار {#top}
+
+هذه وثيقة اختبار. الاجتماع في الساعة 10:30.
+
+::: note {lang=en dir=ltr}
+This file has `lang: ar` and `dir: rtl` in its meta section, so its whole body reads from right to left. This note states `lang=en dir=ltr`, and reads from left to right. The title says "Test document", and the paragraph above says "This is a test document. The meeting is at 10:30."
+:::
+
+## قائمة {#list}
+
+1. واحد
+2. اثنان
+3. ثلاثة
+
+::: note {lang=en dir=ltr}
+The heading says "List", and the items are "one", "two" and "three". The numbers of the list are on the right.
+:::
+
+## جدول {#table}
+
+| الاسم | العدد |
+|:--|--:|
+| دانة | 12 |
+| :span[Portable Markdown]{lang=en dir=ltr} | 3 |
+
+::: note {lang=en dir=ltr}
+The heading says "Table". The first column, "name", is on the right, and the second, "number", is on the left. The second row has a name in English, set apart from the text around it.
+:::
+%PMD:style
+%FONTS r b m
+%INCLUDE base.css
+code { font-family: "Noto Sans Mono"; font-size: 0.9em; }
+%FONT-ASSETS r b m
+%PMD:end
