@@ -1,0 +1,13 @@
+
+@page { @bottom-center { content: counter(page) " / " counter(pages); font-size: 9pt; color: #666; } }
+
+body { font-family: "Noto Serif"; font-size: 10.5pt; line-height: 1.45; }
+h1 { font-size: 20pt; margin-top: 0; }
+h2 { font-size: 13pt; margin-top: 1.5em; }
+h3 { font-size: 11pt; }
+a { color: #1a4f8b; }
+note { border-inline-start: 2pt solid #2e6e5a; padding: 6pt 10pt; background-color: #eef5f2; }
+table { border-top: 1pt solid #000; border-bottom: 1pt solid #000; }
+th { border-bottom: 0.5pt solid #000; }
+th, td { padding: 3pt 8pt; }
+caption { font-size: 0.9em; color: #444; }
