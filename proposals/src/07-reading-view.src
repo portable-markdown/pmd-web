@@ -1,0 +1,88 @@
+%PMD-0.1
+%PMD:meta
+title: A reading view beside the pages
+author: A. Tester
+subject: A test document for the reading view: issue 7 and pull request 18 of the specification.
+date: 2026-12-11
+lang: en
+%PMD:body
+::: front
+# A reading view beside the pages {#top}
+
+This document goes with the proposal that a viewer offers a reading view beside the fixed pages ([issue 7](https://github.com/portable-markdown/spec/issues/7), [pull request 18](https://github.com/portable-markdown/spec/pull/18)). The pages of a PMD file do not move: a line cannot be made longer or shorter, and the text cannot be made larger without a page that is wider than the window. The reading view shows the same body in one column, in the text size, the spacing and the colours that the reader chooses.
+
+::: contents
+## Contents {#contents}
+
+| Section | Page |
+|:--|--:|
+| [What to try](#try) | :page{of=try} |
+| [Where a page starts](#starts) | :page{of=starts} |
+| [A table that is wider than the column](#wide) | :page{of=wide} |
+| [A form and a comment](#form) | :page{of=form} |
+:::
+:::
+
+::: main
+## 1. What to try {#try}
+
+1. Open the reading view and close the pages. Make the window narrow, or zoom the browser to 400%. The text is still in one column, and nothing has to be scrolled sideways except the wide table of section 3.
+2. Open "How the text looks". Change the font, the text size, the distance between lines and between letters, the width of the column and the colours. The pages stay as they are.
+3. Close the browser tab and open the file again. The choices are still there.
+4. Follow a link in the table of contents. It leads to the heading in the reading view.
+
+## 2. Where a page starts {#starts}
+
+The reading view shows where each page starts, with the label of the page, so that "page 2" names the same place in both views. The first page of this document has the label "i", because the title and the contents are front matter. The pages after it are numbered from 1.
+
+A page reference shows the label that layout gives it: this section starts on page :page{of=starts}, and the title is on page :page{of=top}.
+
+The next paragraph is long, so that it starts on one page and ends on the next. The start of the next page is shown inside it.
+
+A contract, an invoice or a court filing is cited by page and line. If two programs break the lines differently, "page 3, line 12" names two different sentences. A portable document therefore has to fix its layout, and not only its content. That is right for the reader who cites, and wrong for the reader who cannot read text of that size. A person with low vision makes text two or four times as large, and then a fixed page is wider than the window: every line has to be scrolled from its start to its end and back. A person with dyslexia may need more space between the lines and between the letters, and another font. A person who reads on a telephone has a window that is narrower than half the page. None of them can read the fixed page well, and all of them can read the same words in one column that fits the window. The two views show one body. Nothing is written twice, and no reader gets less than another. A contract, an invoice or a court filing is cited by page and line. If two programs break the lines differently, "page 3, line 12" names two different sentences. A portable document therefore has to fix its layout, and not only its content. That is right for the reader who cites, and wrong for the reader who cannot read text of that size. A person with low vision makes text two or four times as large, and then a fixed page is wider than the window: every line has to be scrolled from its start to its end and back. A person with dyslexia may need more space between the lines and between the letters, and another font. A person who reads on a telephone has a window that is narrower than half the page. None of them can read the fixed page well, and all of them can read the same words in one column that fits the window. The two views show one body. Nothing is written twice, and no reader gets less than another. A contract, an invoice or a court filing is cited by page and line. If two programs break the lines differently, "page 3, line 12" names two different sentences. A portable document therefore has to fix its layout, and not only its content.
+
+## 3. A table that is wider than the column {#wide}
+
+::: table {header-columns=1}
+:: column
+:: column {type=number}
+:: column {type=number}
+:: column {type=number}
+:: column {type=number}
+:: column {type=number}
+:: column {type=number}
+
+| Depot | January | February | March | April | May | June |
+|:--|--:|--:|--:|--:|--:|--:|
+| Leeds | 1200 | 1340 | 1280 | 1410 | 1390 | 1520 |
+| Bradford | 310 | 280 | 295 | 330 | 345 | 360 |
+| Sheffield | 870 | 910 | 905 | 940 | 990 | 1020 |
+
+Pallets sent from each depot, by month.
+:::
+
+In a narrow window, this table scrolls sideways by itself, and the text around it does not. The keyboard reaches it: press Tab until the table has the focus, and then the arrow keys. A number is shown as the body writes it.
+
+## 4. A form and a comment {#form}
+
+:label[Your name]{for=reader} :field{name=reader}
+
+:check{name=helped} :label[The reading view helped me]{for=helped}
+
+A field that is filled in here is filled in on the page as well, and in the form section of the file. This paragraph has a comment.
+:::
+%PMD:style
+%FONTS r b
+%INCLUDE base.css
+%INCLUDE form.css
+front { page-label: lower-roman; }
+main { break-before: page; page-label: decimal 1; }
+table { font-feature-settings: "tnum"; }
+%FONT-ASSETS r b
+%PMD:form
+reader: Ada Lovelace
+%PMD:comments
+::: comment {at=64 quote="has a comment" by="Sam Lee" date=2026-12-10}
+A comment is shown after its paragraph in the reading view, and can be hidden there.
+:::
+%PMD:end

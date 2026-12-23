@@ -1,0 +1,79 @@
+%PMD-0.1
+%PMD:meta
+title: The words of a page and the text of the body
+subject: A test document for the words of the layout: issue 2 and pull request 21 of the specification.
+date: 2026-12-11
+lang: en
+%PMD:body
+# The words of a page and the text of the body {#top}
+
+This document goes with the proposal to say how the words of the layout spell the text of the body ([issue 2](https://github.com/portable-markdown/spec/issues/2), [pull request 21](https://github.com/portable-markdown/spec/pull/21)). The layout gives each word its place, and does not say whether a space is between two words. The proposal says that the words of a part spell the text of that part, so a program counts them off against the body, and the body says where the spaces are.
+
+To check a case, select its text on the page, copy it, and compare it with the reading view. The two are the same text.
+
+## 1. Words that the markup splits {#split}
+
+Layout makes a new word wherever the markup changes. These are one word each in the body: un**believ**able, re*arrange*ment, :mark[high]light, `pmd`-web, (**bold**), "*quoted*". No space is inside any of them on the page.
+
+## 2. A word that holds a space {#space}
+
+A word of the layout can hold a space where no line may break. The margin box at the foot of each page shows the number of the page and the number of pages with a stroke between them, as in "1 / 5". That is two words, and the first of them holds a space: `1 /` and `5`.
+
+## 3. Soft hyphens {#hyphens}
+
+::: narrow
+The words in this narrow column have soft hyphens in them: incompre­hensi­bility, inter­nation­ali­sation, counter­revolu­tion­aries, electro­encephalo­graphy, dis­establish­ment­arian­ism. Where a line breaks at one, layout adds a hyphen at the end of the line. The body has no hyphen there.
+:::
+
+In the reading view these words have no hyphen in them, and a screen reader says each as one word. On the page, each hyphen at the end of a line is a word of its own, which stands for the soft hyphen.
+
+## 4. Text that layout makes {#made}
+
+- A page reference shows a label that is not in the body: this section is on page :page{of=made}.
+- A form field shows its value: :field{name=city} is filled in with two words.
+- The markers of this list, the dots, are not text of the body.
+
+::: table {header-columns=1}
+:: column
+:: column {type=number decimals=2}
+
+| Item | Amount |
+|:--|--:|
+| Paper | 5400.00 |
+| Returned pallet | -18.00 |
+
+A number is shown with the marks of the style: "5.400,00" on the page, and `5400.00` in the body.
+:::
+
+## 5. Code {#code}
+
+```
+if (gap > size / 10) {
+    space = true;   // a guess
+}
+```
+
+The spaces at the start of a line of code are part of a word of the layout. The text of the code is the lines as they are written.
+
+:: page-break
+
+## 6. A paragraph on two pages {#pages}
+
+The paragraph after this one starts on this page and ends on the next. Its words on both pages spell its text, in order. In the reading view, the start of the next page is shown inside the paragraph, before the first word that is on that page.
+
+Typesetting is mostly arithmetic. A line is a sum of advances, a page is a sum of line heights, and the only judgement is where to stop adding. When the arithmetic is exact, two machines that have never met agree on every position, to the thousandth of a point. The quick brown fox jumps over the lazy dog, and the five boxing wizards jump quickly after it. Sphinx of black quartz, judge my vow. Pack my box with five dozen liquor jugs, then waltz across the bad nymph's fjord before the quiz begins. Typesetting is mostly arithmetic. A line is a sum of advances, a page is a sum of line heights, and the only judgement is where to stop adding. When the arithmetic is exact, two machines that have never met agree on every position, to the thousandth of a point. The quick brown fox jumps over the lazy dog, and the five boxing wizards jump quickly after it. Sphinx of black quartz, judge my vow. Pack my box with five dozen liquor jugs, then waltz across the bad nymph's fjord before the quiz begins. Typesetting is mostly arithmetic. A line is a sum of advances, a page is a sum of line heights, and the only judgement is where to stop adding. When the arithmetic is exact, two machines that have never met agree on every position, to the thousandth of a point. The quick brown fox jumps over the lazy dog, and the five boxing wizards jump quickly after it. Sphinx of black quartz, judge my vow. Pack my box with five dozen liquor jugs, then waltz across the bad nymph's fjord before the quiz begins. Typesetting is mostly arithmetic. A line is a sum of advances, a page is a sum of line heights, and the only judgement is where to stop adding. When the arithmetic is exact, two machines that have never met agree on every position, to the thousandth of a point. The quick brown fox jumps over the lazy dog, and the five boxing wizards jump quickly after it. Sphinx of black quartz, judge my vow. Pack my box with five dozen liquor jugs, then waltz across the bad nymph's fjord before the quiz begins. Typesetting is mostly arithmetic. A line is a sum of advances, a page is a sum of line heights, and the only judgement is where to stop adding. When the arithmetic is exact, two machines that have never met agree on every position, to the thousandth of a point. The quick brown fox jumps over the lazy dog, and the five boxing wizards jump quickly after it. Sphinx of black quartz, judge my vow. Pack my box with five dozen liquor jugs, then waltz across the bad nymph's fjord before the quiz begins.
+
+The start of a page in the middle of a paragraph is the place where counting the words off changes from one page to the next.
+%PMD:style
+%FONTS r i b m
+%INCLUDE base.css
+%INCLUDE form.css
+@page { size: A5; margin: 18mm; }
+narrow { width: 11em; border-inline-start: 2pt solid #999; padding-inline-start: 8pt; }
+table { number-decimal: ","; number-group: "."; }
+pre { font-family: "Noto Sans Mono"; font-size: 0.85em; background-color: #f3f3f0; padding: 6pt 8pt; }
+code { font-family: "Noto Sans Mono"; font-size: 0.9em; }
+%FONT-ASSETS r i b m
+%PMD:form
+city: New York
+%PMD:end
