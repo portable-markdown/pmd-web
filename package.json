@@ -6,6 +6,9 @@
   "scripts": {
     "build": "./build.sh",
     "serve": "bun serve.js",
-    "browsers": "bun browsers/run.js"
+    "browsers": "bun browsers/run.js",
+    "format": "bun fmt",
+    "format:check": "bun fmt --check",
+    "check": "bun run format:check && bun test"
   }
 }
