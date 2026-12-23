@@ -2,6 +2,7 @@
   "name": "pmd-web",
   "private": true,
   "type": "module",
+  "packageManager": "bun@1.4.5",
   "scripts": {
     "build": "./build.sh",
     "serve": "bun serve.js",
