@@ -6,11 +6,11 @@
 // A page of another repository is served with the viewer if `serve` is given
 // its directory: the files of that directory come before the ones here.
 
-import { stat } from 'node:fs/promises';
-import { join, sep } from 'node:path';
+import { stat } from "node:fs/promises";
+import { join, sep } from "node:path";
 
 const here = import.meta.dir;
-const samples = join(here, 'pmd-rs', 'spec', 'samples');
+const samples = join(here, "pmd-rs", "spec", "samples");
 
 /** The file of a directory that an address stands for, if it is inside it. */
 function inside(root, pathname) {
@@ -23,22 +23,26 @@ async function answer(request, page) {
   try {
     pathname = decodeURIComponent(new URL(request.url).pathname);
   } catch {
-    return new Response('Bad request', { status: 400 });
+    return new Response("Bad request", { status: 400 });
   }
-  const sample = pathname.startsWith('/samples/');
-  const places = sample ? [inside(samples, pathname.slice('/samples'.length))] : [page && inside(page, pathname), inside(here, pathname)];
+  const sample = pathname.startsWith("/samples/");
+  const places = sample
+    ? [inside(samples, pathname.slice("/samples".length))]
+    : [page && inside(page, pathname), inside(here, pathname)];
   for (let path of places) {
     if (!path) continue;
     const found = await stat(path).catch(() => null);
     if (found?.isDirectory()) {
-      if (!pathname.endsWith('/')) return Response.redirect(`${pathname}/`, 302);
-      path = join(path, 'index.html');
+      if (!pathname.endsWith("/"))
+        return Response.redirect(`${pathname}/`, 302);
+      path = join(path, "index.html");
     }
     const file = Bun.file(path);
     // A file that was changed is read again by the browser.
-    if (await file.exists()) return new Response(file, { headers: { 'Cache-Control': 'no-cache' } });
+    if (await file.exists())
+      return new Response(file, { headers: { "Cache-Control": "no-cache" } });
   }
-  return new Response('Not found', { status: 404 });
+  return new Response("Not found", { status: 404 });
 }
 
 /**
@@ -47,7 +51,11 @@ async function answer(request, page) {
  * the viewer.
  */
 export function serve(port, page) {
-  return Bun.serve({ hostname: '127.0.0.1', port, fetch: (request) => answer(request, page) });
+  return Bun.serve({
+    hostname: "127.0.0.1",
+    port,
+    fetch: (request) => answer(request, page),
+  });
 }
 
 if (import.meta.main) {

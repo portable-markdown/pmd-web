@@ -11,14 +11,14 @@
 // Another page that holds the viewer can be gone through in the same way:
 // `across` opens it in the engines, and `viewer` is the checks of this file.
 
-import { serve } from '../serve.js';
-import { checks, ends, ready, selected } from './checks.js';
-import { FirefoxView } from './firefox.js';
+import { serve } from "../serve.js";
+import { checks, ends, ready, selected } from "./checks.js";
+import { FirefoxView } from "./firefox.js";
 
 const [width, height] = [1440, 1000];
 const engines = {
-  chrome: () => new Bun.WebView({ backend: 'chrome', width, height }),
-  webkit: () => new Bun.WebView({ backend: 'webkit', width, height }),
+  chrome: () => new Bun.WebView({ backend: "chrome", width, height }),
+  webkit: () => new Bun.WebView({ backend: "webkit", width, height }),
   firefox: () => new FirefoxView({ width, height }),
 };
 
@@ -30,10 +30,16 @@ export async function viewer(call, view) {
   // The clicks are the engine's own, so this is a selection as a reader makes it.
   const { from, to } = JSON.parse(await call(ends));
   await view.click(...from);
-  await view.click(...to, { modifiers: ['Shift'] });
+  await view.click(...to, { modifiers: ["Shift"] });
   const text = await call(selected);
-  const whole = text.includes('A page that does not move') && text.includes('A sample of running text');
-  const selection = { name: 'a click and a shift-click select the text of the page', ok: whole, said: `it selected ${JSON.stringify(text.slice(0, 80))}` };
+  const whole =
+    text.includes("A page that does not move") &&
+    text.includes("A sample of running text");
+  const selection = {
+    name: "a click and a shift-click select the text of the page",
+    ok: whole,
+    said: `it selected ${JSON.stringify(text.slice(0, 80))}`,
+  };
   return [selection, ...JSON.parse(await call(checks))];
 }
 
@@ -43,10 +49,14 @@ export async function viewer(call, view) {
  * number of checks that failed.
  */
 export async function across(url, through, asked = process.argv.slice(2)) {
-  const here = Object.keys(engines).filter((name) => name !== 'webkit' || process.platform === 'darwin');
+  const here = Object.keys(engines).filter(
+    (name) => name !== "webkit" || process.platform === "darwin",
+  );
   const strange = asked.filter((name) => !(name in engines));
   if (strange.length) {
-    console.error(`Not an engine that is known here: ${strange.join(', ')}. There are ${Object.keys(engines).join(', ')}.`);
+    console.error(
+      `Not an engine that is known here: ${strange.join(", ")}. There are ${Object.keys(engines).join(", ")}.`,
+    );
     return strange.length;
   }
   let failures = 0;
@@ -60,15 +70,24 @@ export async function across(url, through, asked = process.argv.slice(2)) {
       said = `${name}: ${await call(ready)}`;
       results.push(...(await through(call, view)));
     } catch (error) {
-      results.push({ name: 'the engine was driven to the end', ok: false, said: error.message });
+      results.push({
+        name: "the engine was driven to the end",
+        ok: false,
+        said: error.message,
+      });
     }
     console.log(said);
     for (const { name: step, ok, said } of results) {
-      console.log(`  ${ok ? 'ok    ' : 'FAILED'} ${step}${ok || !said ? '' : `: ${said}`}`);
+      console.log(
+        `  ${ok ? "ok    " : "FAILED"} ${step}${ok || !said ? "" : `: ${said}`}`,
+      );
       if (!ok) failures++;
     }
   }
-  if (failures) console.error(`\n${failures} ${failures === 1 ? 'check' : 'checks'} failed.`);
+  if (failures)
+    console.error(
+      `\n${failures} ${failures === 1 ? "check" : "checks"} failed.`,
+    );
   return failures;
 }
 

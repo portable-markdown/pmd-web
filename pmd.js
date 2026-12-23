@@ -14,7 +14,7 @@ let compiled;
  * @param {URL | string | BufferSource} [source]
  * @returns {Promise<WebAssembly.Module>}
  */
-export function compile(source = new URL('./pmd.wasm', import.meta.url)) {
+export function compile(source = new URL("./pmd.wasm", import.meta.url)) {
   if (!compiled) {
     compiled =
       source instanceof ArrayBuffer || ArrayBuffer.isView(source)
@@ -30,8 +30,11 @@ export function compile(source = new URL('./pmd.wasm', import.meta.url)) {
 /** Fetches and compiles the module, whatever type the server says it is. */
 async function fetched(source) {
   const response = await fetch(source);
-  if (!response.ok) throw new Error(`pmd.wasm: the server answered ${response.status}.`);
-  const streamed = response.headers.get('content-type')?.startsWith('application/wasm');
+  if (!response.ok)
+    throw new Error(`pmd.wasm: the server answered ${response.status}.`);
+  const streamed = response.headers
+    .get("content-type")
+    ?.startsWith("application/wasm");
   if (streamed) return WebAssembly.compileStreaming(response);
   return WebAssembly.compile(await response.arrayBuffer());
 }
@@ -56,7 +59,7 @@ export class PmdFile {
   constructor(exports, bytes) {
     this.#exports = exports;
     this.#give(bytes);
-    this.info = JSON.parse(decoder.decode(this.#answer('pmd_open')));
+    this.info = JSON.parse(decoder.decode(this.#answer("pmd_open")));
   }
 
   /** Writes what the next call reads into the memory of the module. */
@@ -71,14 +74,18 @@ export class PmdFile {
     const ok = exports[name](...args);
     // The memory may have grown during the call, so it is looked up after it.
     const at = exports.pmd_result();
-    const bytes = new Uint8Array(exports.memory.buffer, at, exports.pmd_result_len()).slice();
+    const bytes = new Uint8Array(
+      exports.memory.buffer,
+      at,
+      exports.pmd_result_len(),
+    ).slice();
     if (!ok) throw new Error(decoder.decode(bytes));
     return bytes;
   }
 
   /** A page as an SVG document. Pages are counted from zero. */
   page(index) {
-    return decoder.decode(this.#answer('pmd_page', index));
+    return decoder.decode(this.#answer("pmd_page", index));
   }
 
   /**
@@ -89,27 +96,27 @@ export class PmdFile {
    * value a choice stands for, and the value is what the form section holds.
    */
   text(index) {
-    return JSON.parse(decoder.decode(this.#answer('pmd_text', index)));
+    return JSON.parse(decoder.decode(this.#answer("pmd_text", index)));
   }
 
   /** The font file of a face, as the document embeds it. */
   face(index) {
-    return this.#answer('pmd_face', index);
+    return this.#answer("pmd_face", index);
   }
 
   /** The pages as a PDF file. */
   pdf() {
-    return this.#answer('pmd_pdf');
+    return this.#answer("pmd_pdf");
   }
 
   /** The structure of the document, as an object. */
   json() {
-    return JSON.parse(decoder.decode(this.#answer('pmd_json')));
+    return JSON.parse(decoder.decode(this.#answer("pmd_json")));
   }
 
   /** The file with the layout of its document in its layout section. */
   recorded() {
-    return decoder.decode(this.#answer('pmd_recorded'));
+    return decoder.decode(this.#answer("pmd_recorded"));
   }
 
   /**
@@ -119,7 +126,7 @@ export class PmdFile {
    */
   fill(name, value) {
     this.#give(encoder.encode(`${name}\n${value}`));
-    return decoder.decode(this.#answer('pmd_fill'));
+    return decoder.decode(this.#answer("pmd_fill"));
   }
 
   /**
@@ -128,12 +135,12 @@ export class PmdFile {
    * again. This file stays as it is.
    */
   recalculate() {
-    return decoder.decode(this.#answer('pmd_recalculate'));
+    return decoder.decode(this.#answer("pmd_recalculate"));
   }
 
   /** The layout section that the layout of the document gives. */
   record() {
-    return decoder.decode(this.#answer('pmd_record'));
+    return decoder.decode(this.#answer("pmd_record"));
   }
 }
 
@@ -144,7 +151,10 @@ export class PmdFile {
  * @returns {Promise<PmdFile>}
  */
 export async function open(source, module) {
-  const bytes = typeof source === 'string' ? encoder.encode(source) : source;
-  const instance = await WebAssembly.instantiate(module ?? (await compile()), {});
+  const bytes = typeof source === "string" ? encoder.encode(source) : source;
+  const instance = await WebAssembly.instantiate(
+    module ?? (await compile()),
+    {},
+  );
   return new PmdFile(instance.exports, bytes);
 }
