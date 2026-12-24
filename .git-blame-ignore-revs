@@ -1,2 +1,4 @@
 # Formatting only: bun fmt over the scripts
 ce0bb4ec42a1daa1ea6e5fbae76e8b61a81402de
+# Format at 100 columns with bun fmt
+436a0d48307bbde8073f8b1a42d9f86b94770379
