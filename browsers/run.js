@@ -33,8 +33,7 @@ export async function viewer(call, view) {
   await view.click(...to, { modifiers: ["Shift"] });
   const text = await call(selected);
   const whole =
-    text.includes("A page that does not move") &&
-    text.includes("A sample of running text");
+    text.includes("A page that does not move") && text.includes("A sample of running text");
   const selection = {
     name: "a click and a shift-click select the text of the page",
     ok: whole,
@@ -78,16 +77,11 @@ export async function across(url, through, asked = process.argv.slice(2)) {
     }
     console.log(said);
     for (const { name: step, ok, said } of results) {
-      console.log(
-        `  ${ok ? "ok    " : "FAILED"} ${step}${ok || !said ? "" : `: ${said}`}`,
-      );
+      console.log(`  ${ok ? "ok    " : "FAILED"} ${step}${ok || !said ? "" : `: ${said}`}`);
       if (!ok) failures++;
     }
   }
-  if (failures)
-    console.error(
-      `\n${failures} ${failures === 1 ? "check" : "checks"} failed.`,
-    );
+  if (failures) console.error(`\n${failures} ${failures === 1 ? "check" : "checks"} failed.`);
   return failures;
 }
 

@@ -30,11 +30,8 @@ export function compile(source = new URL("./pmd.wasm", import.meta.url)) {
 /** Fetches and compiles the module, whatever type the server says it is. */
 async function fetched(source) {
   const response = await fetch(source);
-  if (!response.ok)
-    throw new Error(`pmd.wasm: the server answered ${response.status}.`);
-  const streamed = response.headers
-    .get("content-type")
-    ?.startsWith("application/wasm");
+  if (!response.ok) throw new Error(`pmd.wasm: the server answered ${response.status}.`);
+  const streamed = response.headers.get("content-type")?.startsWith("application/wasm");
   if (streamed) return WebAssembly.compileStreaming(response);
   return WebAssembly.compile(await response.arrayBuffer());
 }
@@ -74,11 +71,7 @@ export class PmdFile {
     const ok = exports[name](...args);
     // The memory may have grown during the call, so it is looked up after it.
     const at = exports.pmd_result();
-    const bytes = new Uint8Array(
-      exports.memory.buffer,
-      at,
-      exports.pmd_result_len(),
-    ).slice();
+    const bytes = new Uint8Array(exports.memory.buffer, at, exports.pmd_result_len()).slice();
     if (!ok) throw new Error(decoder.decode(bytes));
     return bytes;
   }
@@ -152,9 +145,6 @@ export class PmdFile {
  */
 export async function open(source, module) {
   const bytes = typeof source === "string" ? encoder.encode(source) : source;
-  const instance = await WebAssembly.instantiate(
-    module ?? (await compile()),
-    {},
-  );
+  const instance = await WebAssembly.instantiate(module ?? (await compile()), {});
   return new PmdFile(instance.exports, bytes);
 }

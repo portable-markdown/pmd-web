@@ -34,10 +34,8 @@ const buttons = { left: 0, middle: 1, right: 2 };
 async function program() {
   const usual = "/Applications/Firefox.app/Contents/MacOS/firefox";
   const found =
-    process.env.FIREFOX ??
-    ((await Bun.file(usual).exists()) ? usual : Bun.which("firefox"));
-  if (!found)
-    throw new Error("Firefox was not found. Set FIREFOX to where it is.");
+    process.env.FIREFOX ?? ((await Bun.file(usual).exists()) ? usual : Bun.which("firefox"));
+  if (!found) throw new Error("Firefox was not found. Set FIREFOX to where it is.");
   return found;
 }
 
@@ -115,9 +113,7 @@ export class FirefoxView {
       ],
       { stdout: "ignore", stderr: "ignore" },
     );
-    this.#gone = this.#firefox.exited.then(() =>
-      rm(profile, { recursive: true, force: true }),
-    );
+    this.#gone = this.#firefox.exited.then(() => rm(profile, { recursive: true, force: true }));
     if (this.#closed) return this.#firefox.kill();
 
     this.#socket = await connect(`ws://127.0.0.1:${port}/session`);
@@ -125,8 +121,7 @@ export class FirefoxView {
       const message = JSON.parse(data);
       const wait = this.#waiting.get(message.id);
       this.#waiting.delete(message.id);
-      if (message.type === "error")
-        wait?.reject(new Error(`${message.error}: ${message.message}`));
+      if (message.type === "error") wait?.reject(new Error(`${message.error}: ${message.message}`));
       else wait?.resolve(message.result);
     };
     await this.#command("session.new", { capabilities: {} });
@@ -157,9 +152,7 @@ export class FirefoxView {
 
   async #arrived() {
     this.loading = false;
-    [this.url, this.title] = await this.evaluate(
-      "[location.href, document.title]",
-    );
+    [this.url, this.title] = await this.evaluate("[location.href, document.title]");
   }
 
   /** Loads a page. Resolves when its `load` event has fired. */
@@ -191,11 +184,8 @@ export class FirefoxView {
       awaitPromise: true,
       resultOwnership: "none",
     });
-    if (answer.type === "exception")
-      throw new Error(answer.exceptionDetails.text);
-    return answer.result.type === "string"
-      ? JSON.parse(answer.result.value)
-      : undefined;
+    if (answer.type === "exception") throw new Error(answer.exceptionDetails.text);
+    return answer.result.type === "string" ? JSON.parse(answer.result.value) : undefined;
   }
 
   /**
@@ -226,11 +216,9 @@ export class FirefoxView {
         ...Array(clickCount).fill(press).flat(),
       ],
     };
-    if (modifiers.length)
-      await this.#send("input.performActions", { actions: [keys("keyDown")] });
+    if (modifiers.length) await this.#send("input.performActions", { actions: [keys("keyDown")] });
     await this.#send("input.performActions", { actions: [mouse] });
-    if (modifiers.length)
-      await this.#send("input.performActions", { actions: [keys("keyUp")] });
+    if (modifiers.length) await this.#send("input.performActions", { actions: [keys("keyUp")] });
   }
 
   /** Changes the size of the viewport. */
@@ -248,17 +236,14 @@ export class FirefoxView {
     const { data } = await this.#send("browsingContext.captureScreenshot");
     if (encoding === "base64") return data;
     const bytes = Buffer.from(data, "base64");
-    return encoding === "buffer"
-      ? bytes
-      : new Blob([bytes], { type: "image/png" });
+    return encoding === "buffer" ? bytes : new Blob([bytes], { type: "image/png" });
   }
 
   /** Stops Firefox. Calls that wait for an answer are rejected. */
   close() {
     if (this.#closed) return;
     this.#closed = true;
-    for (const { reject } of this.#waiting.values())
-      reject(new Error("FirefoxView closed"));
+    for (const { reject } of this.#waiting.values()) reject(new Error("FirefoxView closed"));
     this.#waiting.clear();
     this.#socket?.close();
     this.#firefox?.kill();

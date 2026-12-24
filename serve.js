@@ -33,8 +33,7 @@ async function answer(request, page) {
     if (!path) continue;
     const found = await stat(path).catch(() => null);
     if (found?.isDirectory()) {
-      if (!pathname.endsWith("/"))
-        return Response.redirect(`${pathname}/`, 302);
+      if (!pathname.endsWith("/")) return Response.redirect(`${pathname}/`, 302);
       path = join(path, "index.html");
     }
     const file = Bun.file(path);

@@ -253,9 +253,7 @@ const html = `
 function safe(target) {
   try {
     const url = new URL(target);
-    return ["http:", "https:", "mailto:"].includes(url.protocol)
-      ? url.href
-      : null;
+    return ["http:", "https:", "mailto:"].includes(url.protocol) ? url.href : null;
   } catch {
     return null;
   }
@@ -291,15 +289,9 @@ function parts(source) {
     let hide = false;
     if (marker(line)) {
       const words = line.split(" ");
-      section =
-        words[0] === "%PMD:asset" && words[3] === "base64"
-          ? "base64"
-          : words[0];
+      section = words[0] === "%PMD:asset" && words[3] === "base64" ? "base64" : words[0];
       kept = 0;
-    } else if (
-      section === "base64" ||
-      (section === "%PMD:layout" && kept >= 12)
-    ) {
+    } else if (section === "base64" || (section === "%PMD:layout" && kept >= 12)) {
       hide = true;
     } else {
       kept += 1;
@@ -388,11 +380,9 @@ class PmdView extends HTMLElement {
   attributeChangedCallback(name, before, value) {
     if (name === "panes") this.#show();
     if (name === "editable") {
-      for (const { area } of this.#chunks)
-        if (area) area.readOnly = value === null;
+      for (const { area } of this.#chunks) if (area) area.readOnly = value === null;
     }
-    if (name === "src" && value !== null && value !== before)
-      this.#fetch(value);
+    if (name === "src" && value !== null && value !== before) this.#fetch(value);
   }
 
   disconnectedCallback() {
@@ -423,16 +413,11 @@ class PmdView extends HTMLElement {
     const pane = this.#part(".text");
     if (this.#part(".source").hidden) this.#toggle("source");
     const heads = [...pane.querySelectorAll(".head")];
-    const at = heads.findIndex(
-      (head) => head.textContent === `%PMD:${section}`,
-    );
+    const at = heads.findIndex((head) => head.textContent === `%PMD:${section}`);
     if (at < 0) return;
-    const top = (node) =>
-      node.getBoundingClientRect().top - pane.getBoundingClientRect().top;
+    const top = (node) => node.getBoundingClientRect().top - pane.getBoundingClientRect().top;
     const to =
-      end && heads[at + 1]
-        ? top(heads[at + 1]) - pane.clientHeight + 24
-        : top(heads[at]) - 8;
+      end && heads[at + 1] ? top(heads[at + 1]) - pane.clientHeight + 24 : top(heads[at]) - 8;
     pane.scrollTop += to;
   }
 
@@ -457,9 +442,7 @@ class PmdView extends HTMLElement {
   /** Shows or hides a pane. One pane is always shown. */
   #toggle(pane) {
     const panes = this.#panes();
-    const next = panes.includes(pane)
-      ? panes.filter((p) => p !== pane)
-      : [...panes, pane];
+    const next = panes.includes(pane) ? panes.filter((p) => p !== pane) : [...panes, pane];
     if (next.length) this.setAttribute("panes", next.join(" "));
   }
 
@@ -468,13 +451,11 @@ class PmdView extends HTMLElement {
     this.#say("Opening…");
     try {
       const response = await fetch(src);
-      if (!response.ok)
-        throw new Error(`The server answered ${response.status}.`);
+      if (!response.ok) throw new Error(`The server answered ${response.status}.`);
       const text = await response.text();
       if (turn === this.#turn) await this.load(text, src.split("/").pop());
     } catch (error) {
-      if (turn === this.#turn)
-        this.#fail(`The file could not be fetched. ${error.message}`);
+      if (turn === this.#turn) this.#fail(`The file could not be fetched. ${error.message}`);
     }
   }
 
@@ -490,8 +471,7 @@ class PmdView extends HTMLElement {
     try {
       file = await open(source);
     } catch (error) {
-      if (turn === this.#turn)
-        this.#fail(`The file could not be opened. ${error.message}`);
+      if (turn === this.#turn) this.#fail(`The file could not be opened. ${error.message}`);
       return;
     }
     if (turn !== this.#turn) return;
@@ -548,9 +528,7 @@ class PmdView extends HTMLElement {
     this.#say("Not opened");
     const note = document.createElement("div");
     note.className = "note";
-    note.append(
-      Object.assign(document.createElement("p"), { textContent: message }),
-    );
+    note.append(Object.assign(document.createElement("p"), { textContent: message }));
     this.#part(".pages").append(note);
   }
 
@@ -566,15 +544,11 @@ class PmdView extends HTMLElement {
       const code = Object.assign(document.createElement("code"), {
         textContent: problem.code,
       });
-      item.append(
-        `Line ${problem.line}: ${problem.message.replaceAll("`", "")} `,
-        code,
-      );
+      item.append(`Line ${problem.line}: ${problem.message.replaceAll("`", "")} `, code);
       list.append(item);
     }
     note.append(lead, list);
-    if (problems.some((problem) => problem.code === "wrong-value"))
-      note.append(this.#settle());
+    if (problems.some((problem) => problem.code === "wrong-value")) note.append(this.#settle());
     this.#part(".pages").replaceChildren(note);
   }
 
@@ -583,9 +557,7 @@ class PmdView extends HTMLElement {
     const button = document.createElement("button");
     button.type = "button";
     button.textContent = "Recalculate";
-    button.addEventListener("click", () =>
-      this.#change((file) => file.recalculate()),
-    );
+    button.addEventListener("click", () => this.#change((file) => file.recalculate()));
     return button;
   }
 
@@ -623,9 +595,7 @@ class PmdView extends HTMLElement {
       node.append(shown, area);
       return { area, node };
     });
-    this.#part(".text").replaceChildren(
-      ...this.#chunks.map((chunk) => chunk.node),
-    );
+    this.#part(".text").replaceChildren(...this.#chunks.map((chunk) => chunk.node));
     this.#sections();
   }
 
@@ -640,9 +610,7 @@ class PmdView extends HTMLElement {
       comments: "Comments",
     };
     const heads = [...this.#part(".text").querySelectorAll(".head")];
-    const found = heads
-      .map((head) => head.textContent.slice(5))
-      .filter((name) => names[name]);
+    const found = heads.map((head) => head.textContent.slice(5)).filter((name) => names[name]);
     const nav = this.#part(".sections");
     if (found.join() === nav.dataset.found) return;
     nav.dataset.found = found.join();
@@ -679,9 +647,7 @@ class PmdView extends HTMLElement {
 
   /** Reads the text of the source pane after a change typed into it. */
   #edited() {
-    return this.#read(
-      this.#chunks.map((chunk) => chunk.area?.value ?? chunk.text).join("\n"),
-    );
+    return this.#read(this.#chunks.map((chunk) => chunk.area?.value ?? chunk.text).join("\n"));
   }
 
   /** Puts a new text in the source pane, and reads it. */
@@ -753,9 +719,7 @@ class PmdView extends HTMLElement {
     lead.textContent =
       "The pages recorded in this file are not the pages of its document. They are shown as recorded.";
     const list = document.createElement("ul");
-    for (const { line, message } of problems.filter(
-      (problem) => !problem.warning,
-    )) {
+    for (const { line, message } of problems.filter((problem) => !problem.warning)) {
       const item = document.createElement("li");
       item.textContent = `Line ${line}: ${message.replaceAll("`", "")}`;
       list.append(item);
@@ -770,9 +734,7 @@ class PmdView extends HTMLElement {
       const button = document.createElement("button");
       button.type = "button";
       button.textContent = "Record again";
-      button.addEventListener("click", () =>
-        this.#change((file) => file.recorded()),
-      );
+      button.addEventListener("click", () => this.#change((file) => file.recorded()));
       fault.append(button);
     }
     fault.hidden = false;
@@ -781,9 +743,7 @@ class PmdView extends HTMLElement {
 
   /** Says why the text has no pages, and keeps the pages it had. */
   #stale(problems) {
-    const kept = this.#part(".sheet")
-      ? " The pages show the text as it was before."
-      : "";
+    const kept = this.#part(".sheet") ? " The pages show the text as it was before." : "";
     const sums = problems.every((problem) => problem.code === "wrong-value");
     const lead = document.createElement("p");
     lead.textContent = sums
@@ -807,8 +767,7 @@ class PmdView extends HTMLElement {
     const fault = this.#part(".fault");
     fault.replaceChildren(said);
     fault.classList.toggle("sums", sums);
-    if (problems.some((problem) => problem.code === "wrong-value"))
-      fault.append(this.#settle());
+    if (problems.some((problem) => problem.code === "wrong-value")) fault.append(this.#settle());
     fault.hidden = false;
     this.#part(".pages").classList.add("stale");
   }
@@ -819,11 +778,8 @@ class PmdView extends HTMLElement {
    */
   async #fonts(file, turn) {
     const round = ++this.#round;
-    const same = (a, b) =>
-      a?.length === b.length && a.every((byte, at) => byte === b[at]);
-    const bytes = Array.from({ length: file.info.faces }, (_, index) =>
-      file.face(index),
-    );
+    const same = (a, b) => a?.length === b.length && a.every((byte, at) => byte === b[at]);
+    const bytes = Array.from({ length: file.info.faces }, (_, index) => file.face(index));
     const loading = bytes.map(async (data, index) => {
       if (same(this.#bytes[index], data)) return this.#faces[index];
       try {
@@ -843,10 +799,7 @@ class PmdView extends HTMLElement {
       document.fonts.add(face);
       this.#pen.font = `100px "${face.family}"`;
       const measured = this.#pen.measureText("Hg");
-      return [
-        measured.fontBoundingBoxAscent / 100,
-        measured.fontBoundingBoxDescent / 100,
-      ];
+      return [measured.fontBoundingBoxAscent / 100, measured.fontBoundingBoxDescent / 100];
     });
     this.#faces.forEach((face, index) => {
       if (face && face !== faces[index]) document.fonts.delete(face);
@@ -917,18 +870,12 @@ class PmdView extends HTMLElement {
     const holder = this.#part(".pages");
     const middle = holder.scrollTop + holder.clientHeight / 2;
     const sheets = [...holder.children];
-    const at = sheets.findIndex(
-      (sheet) => sheet.offsetTop + sheet.offsetHeight >= middle,
-    );
+    const at = sheets.findIndex((sheet) => sheet.offsetTop + sheet.offsetHeight >= middle);
     const index = at < 0 ? sheets.length - 1 : at;
     // A page may have a label that is not its number, such as "iv".
     const label = info.labels[index] ?? String(index + 1);
     const counted = `${index + 1} of ${info.pages}`;
-    this.#say(
-      label === String(index + 1)
-        ? `Page ${counted}`
-        : `Page ${label} (${counted})`,
-    );
+    this.#say(label === String(index + 1) ? `Page ${counted}` : `Page ${label} (${counted})`);
   }
 
   #draw(sheet) {
@@ -976,8 +923,7 @@ class PmdView extends HTMLElement {
       return;
     }
     [...fields.children].forEach((input, at) => {
-      if (input !== this.#root.activeElement)
-        this.#hold(input, text.fields[at]);
+      if (input !== this.#root.activeElement) this.#hold(input, text.fields[at]);
     });
   }
 
@@ -1027,16 +973,10 @@ class PmdView extends HTMLElement {
         input.style.font = `${size}px ${this.#family(face)}`;
         input.autocomplete = "off";
         input.spellcheck = false;
-        input.addEventListener("input", () =>
-          this.#fill(name, input.value, 300),
-        );
-        input.addEventListener("change", () =>
-          this.#fill(name, input.value, 0),
-        );
+        input.addEventListener("input", () => this.#fill(name, input.value, 300));
+        input.addEventListener("change", () => this.#fill(name, input.value, 0));
       } else if (kind === "check") {
-        input.addEventListener("change", () =>
-          this.#fill(name, input.checked ? "yes" : "no", 0),
-        );
+        input.addEventListener("change", () => this.#fill(name, input.checked ? "yes" : "no", 0));
       } else {
         input.name = `pmd-${this.#id}-${name}`;
         input.addEventListener("change", () => this.#fill(name, option, 0));
@@ -1085,8 +1025,7 @@ class PmdView extends HTMLElement {
     const lines = [line];
     for (const word of words) {
       const last = line.at(-1);
-      if (last && (last[2] !== word[2] || word[1] < last[1]))
-        lines.push((line = []));
+      if (last && (last[2] !== word[2] || word[1] < last[1])) lines.push((line = []));
       line.push(word);
     }
     for (const line of lines.filter((line) => line.length)) {
@@ -1124,9 +1063,7 @@ class PmdView extends HTMLElement {
         width: `${w}px`,
         height: `${h}px`,
       });
-      const place = target.startsWith("#")
-        ? this.#file.info.anchors[target.slice(1)]
-        : null;
+      const place = target.startsWith("#") ? this.#file.info.anchors[target.slice(1)] : null;
       const address = place ? null : safe(target);
       if (place) {
         link.href = target;
@@ -1168,14 +1105,10 @@ class PmdView extends HTMLElement {
 
   /** Gives the text of the file, with what was changed in it, as a file. */
   #save() {
-    const url = URL.createObjectURL(
-      new Blob([this.#text], { type: "text/plain" }),
-    );
+    const url = URL.createObjectURL(new Blob([this.#text], { type: "text/plain" }));
     const link = document.createElement("a");
     link.href = url;
-    link.download = this.#name.endsWith(".pmd")
-      ? this.#name
-      : `${this.#name}.pmd`;
+    link.download = this.#name.endsWith(".pmd") ? this.#name : `${this.#name}.pmd`;
     link.click();
     setTimeout(() => URL.revokeObjectURL(url), 10_000);
   }
@@ -1184,9 +1117,7 @@ class PmdView extends HTMLElement {
     if (!this.#file) return;
     let url;
     try {
-      url = URL.createObjectURL(
-        new Blob([this.#file.pdf()], { type: "application/pdf" }),
-      );
+      url = URL.createObjectURL(new Blob([this.#file.pdf()], { type: "application/pdf" }));
     } catch (error) {
       this.#say(`No PDF: ${error.message}`);
       return;
